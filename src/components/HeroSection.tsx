@@ -1,3 +1,5 @@
+"use client";
+
 import { ArrowDown } from "lucide-react";
 import { cn } from "../lib/utils";
 import { useScroll } from "../lib/useScroll";
@@ -25,8 +27,8 @@ export const HeroSection = () => {
           </h1>
 
           <p className="text-lg md:text-xl text-muted-foreground max-2-2xl mx-auto opacity-0 animate-fade-in-delay-3 ">
-            I'm Moses, a passionate frontend developer, constantly learning and
-            growing through new challenges every day.
+            I'm Moses, a passionate full-stack developer building web products end to
+            end, from the interface to the API and the database.
           </p>
 
           <div className="opacity-0 animate-fade-in-delay-4 pt-4"> 

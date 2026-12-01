@@ -252,9 +252,7 @@
   transform-style: preserve-3d;
 }
 
-#root {
-  max-width: 100%;
-  margin: 0 auto;
-  padding: 0;
+/* was #root under Vite - the home page's sections lean on this centring */
+.site {
   text-align: center;
 }

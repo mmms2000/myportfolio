@@ -1,3 +1,5 @@
+"use client";
+
 import {
   Facebook,
   Instagram,
@@ -15,11 +17,11 @@ import { cn } from "@/lib/utils";
 const FORM_ENDPOINT = "https://formsubmit.co/ajax/moseskmcmmms@gmail.com";
 
 export const ContactSection = () => {
-  const [status, setStatus] = useState("idle");
+  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const form = e.target;
+    const form = e.currentTarget;
     setStatus("sending");
     try {
       const res = await fetch(FORM_ENDPOINT, {
@@ -27,7 +29,7 @@ export const ContactSection = () => {
         headers: { Accept: "application/json" },
         body: new FormData(form),
       });
-      if (!res.ok) throw new Error(res.status);
+      if (!res.ok) throw new Error(String(res.status));
       form.reset();
       setStatus("sent");
     } catch {

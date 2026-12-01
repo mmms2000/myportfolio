@@ -12,20 +12,20 @@ export const AboutSection = () => {
           <div className="space-y-6 scroll-3d-side">
             <h3 className="text-2xl font-semibold">
               {" "}
-              Passionate Web Developer
+              Passionate Full-Stack Developer
             </h3>
             <p className="text-muted-foreground">
-              I’m a front-end developer who loves creating clean, interactive,
-              and user focused web experiences. Building projects like
-              MemoryMingle has strengthened my skills in React, Recoil, and
-              Styled Components, and deepened my passion for problem solving.
+              I’m a full-stack developer who loves building clean, interactive,
+              and user focused web products. I work across the whole stack:
+              React and Next.js on the front, Spring Boot and Node.js APIs on
+              the back, and PostgreSQL underneath.
             </p>
 
             <p className="text-muted-foreground">
-              I’m currently learning Java to expand into backend development and
-              become a well rounded full-stack developer. Every project is a
-              chance to learn, grow, and craft better experiences through both
-              design and code.
+              Recent projects like WIN KOREA, N.Bridge Center and WIN TRANS
+              took me from database design and real-time WebSocket servers to
+              deployment. Every project is a chance to learn, grow, and craft
+              better experiences through both design and code.
             </p>
 
             <div className="flex flex-col sm:flex-row gap-5 pt-4 justify-center ">
@@ -44,10 +44,9 @@ export const AboutSection = () => {
                 <div className="text-left ">
                   <h4 className="font-semibold text-lg"> Web Development</h4>
                   <p className="text-muted-foreground">
-                    specialize in building responsive and dynamic web interfaces
-                    using modern frameworks like React and Recoil. focus on
-                    delivering clean, intuitive user experiences through
-                    thoughtful design and efficient component-based development.
+                    Build complete web applications, from responsive React and
+                    Next.js interfaces to REST APIs, authentication and
+                    PostgreSQL data models, then ship them to production.
                   </p>
                 </div>
               </div>

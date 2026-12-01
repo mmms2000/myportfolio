@@ -1,14 +1,20 @@
+"use client";
+
 import { useEffect, useRef, useState } from "react";
 
 const RADIUS = 170; // cursor's reach: stars inside it glow, scatter and link up
 const LINK = 150; // max distance between two stars for a constellation line
 const PARALLAX = 60; // px the closest stars drift as the cursor crosses the screen
 
+type Star = { x: number; y: number; z: number; r: number; a: number; t: number };
+type Pulse = { x: number; y: number; r: number; life: number };
+type Meteor = { id: number; size: number; x: number; y: number; delay: number; animationDuration: number };
+
 // ponytail: one canvas instead of ~150 star divs - moving every div each frame for
 // parallax/repel would thrash layout. Meteors stay as divs, they're CSS-animated.
 export const StarBackground = () => {
-  const canvasRef = useRef(null);
-  const [meteors, setMeteors] = useState([]);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [meteors, setMeteors] = useState<Meteor[]>([]);
 
   useEffect(() => {
     generateMeteors();
@@ -16,20 +22,21 @@ export const StarBackground = () => {
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     // ThemeToggle reloads the page, so reading the theme colour once is enough
     const primary = getComputedStyle(document.documentElement)
       .getPropertyValue("--primary")
       .trim();
-    const accent = (a) => `hsl(${primary} / ${a})`;
+    const accent = (a: number) => `hsl(${primary} / ${a})`;
 
     let w = 0;
     let h = 0;
-    let stars = [];
+    let stars: Star[] = [];
     let frame = 0;
     const pointer = { x: -1e4, y: -1e4, active: false, sx: 0, sy: 0 }; // sx/sy: eased parallax
-    const pulses = [];
+    const pulses: Pulse[] = [];
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -51,7 +58,7 @@ export const StarBackground = () => {
       });
     };
 
-    const draw = (now) => {
+    const draw = (now: number) => {
       ctx.clearRect(0, 0, w, h);
 
       const tx = pointer.active ? pointer.x / w - 0.5 : 0;
@@ -154,7 +161,7 @@ export const StarBackground = () => {
       resize();
       if (still) draw(0);
     };
-    const onMove = (e) => {
+    const onMove = (e: PointerEvent) => {
       pointer.x = e.clientX;
       pointer.y = e.clientY;
       pointer.active = true;
@@ -163,7 +170,7 @@ export const StarBackground = () => {
       pointer.active = false;
       pointer.x = pointer.y = -1e4;
     };
-    const onDown = (e) => pulses.push({ x: e.clientX, y: e.clientY, r: 0, life: 1 });
+    const onDown = (e: PointerEvent) => pulses.push({ x: e.clientX, y: e.clientY, r: 0, life: 1 });
 
     resize();
     window.addEventListener("resize", onResize);
@@ -188,7 +195,7 @@ export const StarBackground = () => {
   const generateMeteors = () => {
     const numberOfMeteors = 6;
 
-    const newMeteors = [];
+    const newMeteors: Meteor[] = [];
 
     for (let i = 0; i < numberOfMeteors; i++) {
       newMeteors.push({
