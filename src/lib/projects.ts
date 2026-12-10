@@ -14,6 +14,36 @@ export type ProjectInput = Omit<Project, "id">;
 // Seeds an empty database, and is what the site shows when DATABASE_URL isn't set.
 export const SEED: ProjectInput[] = [
   {
+    title: "BMF Media Hub — 영상팀 협업 툴",
+    description:
+      "An invite-only workspace for a church media team's three sub-teams: projects, draft uploads with comments, final approval and original-file downloads. Permissions for admins, leads and members are enforced in the database with Row Level Security, and large video files go straight to Cloudflare R2.",
+    image: "/projects/bmfmediahub.jpg",
+    tags: ["Next.js", "TypeScript", "Supabase", "PostgreSQL (RLS)", "Realtime", "Cloudflare R2", "Vercel"],
+    demoUrl: "https://bmfmediaflow.vercel.app",
+    githubUrl: null,
+    private: true,
+  },
+  {
+    title: "BMF Website — Busan Myanmar Fellowship",
+    description:
+      "The official site for a Myanmar community in Busan: a public site in English and Myanmar, a member area, a volunteer system, cell groups, and an admin CMS for news, events, sermons and the gallery.",
+    image: "/projects/bmfweb.jpg",
+    tags: ["Next.js", "TypeScript", "Tailwind CSS", "Better Auth", "Drizzle", "Neon Postgres", "Cloudflare R2"],
+    demoUrl: "https://busanmyanmarfellowship.com",
+    githubUrl: null,
+    private: true,
+  },
+  {
+    title: "Marble Studio — 마블 룰렛",
+    description:
+      "A physics marble-race roulette for picking winners from up to 999 names or numbers across 10 courses. One simulation runs in a Web Worker, so the controller and a popup game screen on a second monitor, linked by BroadcastChannel, always agree on the winner. Includes an automatic slow-motion finish and CSV export of past results.",
+    image: "/projects/marvelroulette.jpg",
+    tags: ["TypeScript", "Vite", "Matter.js", "Web Worker", "BroadcastChannel"],
+    demoUrl: "https://marvelroulette.vercel.app",
+    githubUrl: "https://github.com/mmms2000/marvelroulette",
+    private: false,
+  },
+  {
     title: "WIN ARENA — 학생 전용 SNS 챌린지 투표",
     description:
       "A one-person-one-ballot voting system for a 12-team video contest: students pick exactly 3 teams on mobile while admins upload rosters from Excel, manage team videos and watch live turnout. Concurrent submits are guarded so only one ballot ever lands.",
