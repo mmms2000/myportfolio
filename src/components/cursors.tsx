@@ -53,13 +53,12 @@ const SPOTS: { sel: string; acts: Act[]; notes?: Note[]; only?: RegExp }[] = [
   { sel: ".card-img", acts: ["note"] }, // see SHOTS
   { sel: ".card h3", acts: ["select", "under"] },
   { sel: ".habits h3", acts: ["under", "check"] },
-  { sel: ".habits .tag, .rules .tag", acts: ["circle", "arrow"] },
+  { sel: ".rules .tag", acts: ["circle", "arrow"] },
   { sel: ".row h3", acts: ["select", "check"] },
   { sel: ".row-desc", acts: ["under"] },
   { sel: ".row[open] .tags li", acts: ["circle"] },
   { sel: ".tl time", acts: ["circle"] },
   { sel: ".tl h3", acts: ["under", "select"] },
-  { sel: ".receipts p", acts: ["under", "check"] },
   { sel: ".round", acts: ["arrow"] },
   // page titles
   { sel: ".title .ln > span", acts: ["select", "under"] },

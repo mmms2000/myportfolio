@@ -989,8 +989,7 @@
       animation-range: cover 0% cover 100%;
     }
     .tl li,
-    .log li,
-    .receipts li {
+    .log li {
       animation: rise-in linear both;
       animation-timeline: view();
       animation-range: entry 0% entry calc(100% + 12vh);
@@ -1603,8 +1602,10 @@ a:hover > .card-img img {
   font-size: clamp(34px, 3.6vw, 66px);
 }
 .habits p {
-  max-width: 480px;
-  margin-block: 14px 18px;
+  max-width: 520px;
+  margin-top: 16px;
+  font-size: clamp(17px, 1.3vw, 21px);
+  line-height: 1.5;
   color: var(--muted);
 }
 .tl {
@@ -1649,46 +1650,6 @@ a:hover > .card-img img {
   .tl p {
     grid-column: 1;
   }
-}
-
-/* --- change-log quotes --------------------------------------------------- */
-.receipts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 38vw + 80px), 1fr));
-  gap: 16px;
-  margin-top: 50px;
-}
-.receipts a {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 48px;
-  height: 100%;
-  padding: clamp(22px, 2.2vw, 36px);
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  background: var(--ink-2);
-  transition: border-color 0.3s;
-}
-.receipts a:hover {
-  border-color: var(--c);
-}
-.receipts p {
-  font-size: clamp(22px, 1.9vw, 32px);
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-}
-.receipts small {
-  display: block;
-  margin-top: 14px;
-  font-size: 16px;
-  line-height: 1.55;
-  color: var(--muted);
-}
-.receipts span {
-  font-size: 12.5px;
-  color: var(--c);
 }
 
 /* --- closing invitation -------------------------------------------------- */

@@ -1,7 +1,7 @@
 import { Go } from "@/components/go";
 import { Clock, Count, Marquee, Relay, Typer, WorkRail } from "@/components/live";
 import { Cta, Eyebrow, Lines, Timeline } from "@/components/parts";
-import { caseOf, CASES, firstSentence, HIGHLIGHTS, isLive, nameOf, slugOf } from "@/lib/cases.ts";
+import { caseOf, CASES, firstSentence, isLive, nameOf, slugOf } from "@/lib/cases.ts";
 import { listProjects } from "@/lib/db.ts";
 import { pad, STACK } from "@/lib/site.ts";
 
@@ -10,12 +10,11 @@ const STATEMENT = [
   "I build web platforms for multilingual communities and organizations in Korea. I develop the interface, the server and the database, and keep improving each product",
   "after launch.",
 ];
-// Every principle points at the project it can be checked in (key: see CASES).
-const HABITS: [key: string, title: string, text: string][] = [
-  ["winarena", "Reliable when it matters", "When votes arrive at the same moment, the interface, the server and the database each make sure only one ballot counts."],
-  ["nbridge", "One connected workflow", "Booking, approval and door access run as a single process, from choosing a seat to receiving a digital key."],
-  ["bmfmediahub", "Security at the data layer", "Access to every video and approval is enforced by database policies, not only by the interface."],
-  ["wintrans", "Continuous improvement", "Since the first version, WIN TRANS has gained synchronized slides, spoken translation and a meeting mode."],
+const STEPS: [title: string, text: string][] = [
+  ["Understand the problem", "I start with who will use it, what slows them down today, and what has to work on day one."],
+  ["Agree on the scope", "We settle the features, budget and schedule before development begins."],
+  ["Build in the open", "You see working versions as they are built, so changes happen early."],
+  ["Launch and improve", "I deploy it, watch how it is used, and keep refining it after launch."],
 ];
 
 const words = (s: string) => s.split(" ").map((w, i) => <span key={i}>{w} </span>);
@@ -23,7 +22,6 @@ const words = (s: string) => s.split(" ").map((w, i) => <span key={i}>{w} </span
 // Static page; the admin API revalidates it after every change.
 export default async function Home() {
   const projects = await listProjects();
-  const byKey = (key: string) => projects.find((p) => caseOf(p) === CASES[key]);
 
   return (
     <>
@@ -132,25 +130,17 @@ export default async function Home() {
       <section id="habits" className="sec wrap split">
         <div className="split-side">
           <Eyebrow n="03">how i work</Eyebrow>
-          <Lines lines={["Four principles", "behind the work."]} />
-          <Typer text="Each principle links to a project where you can see it applied." />
+          <Lines lines={["From idea", "to launch."]} />
+          <Typer text="Four steps, from the first conversation to a product people use." />
         </div>
         <ol className="habits">
-          {HABITS.map(([key, title, text], i) => {
-            const p = byKey(key);
-            return (
-              <li key={key}>
-                <span className="mono dim">{pad(i + 1)}</span>
-                <h3 className="disp">{title}</h3>
-                <p>{text}</p>
-                {p && (
-                  <Go href={`/work/${slugOf(p)}`} className="tag" data-cursor="Open case">
-                    {nameOf(p)[0]} →
-                  </Go>
-                )}
-              </li>
-            );
-          })}
+          {STEPS.map(([title, text], i) => (
+            <li key={title}>
+              <span className="mono dim">{pad(i + 1)}</span>
+              <h3 className="disp">{title}</h3>
+              <p>{text}</p>
+            </li>
+          ))}
         </ol>
       </section>
 
@@ -185,27 +175,6 @@ export default async function Home() {
           </Go>
         </div>
         <Timeline projects={projects} limit={5} />
-      </section>
-
-      <section id="receipts" className="sec wrap">
-        <Eyebrow n="06">highlights</Eyebrow>
-        <Lines lines={["What these", "products deliver."]} />
-        <ul className="receipts">
-          {HIGHLIGHTS.map(([key, title, text]) => {
-            const p = byKey(key);
-            return p ? (
-              <li key={key} style={{ "--c": CASES[key].accent } as React.CSSProperties}>
-                <Go href={`/work/${slugOf(p)}`} data-cursor="Open case">
-                  <div>
-                    <p>{title}</p>
-                    <small>{text}</small>
-                  </div>
-                  <span className="mono">{nameOf(p)[0]} →</span>
-                </Go>
-              </li>
-            ) : null;
-          })}
-        </ul>
       </section>
 
       <Cta />

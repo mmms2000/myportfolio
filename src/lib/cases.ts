@@ -270,14 +270,6 @@ export const CASES: Record<string, Case> = {
   },
 };
 
-// Highlights on the home page: what the work does for people, and how.
-export const HIGHLIGHTS: [key: string, title: string, text: string][] = [
-  ["easytongyeok", "Real-time multilingual interpretation on the web, with no special equipment.", "Interpreters broadcast from a browser. Listeners scan a QR code and hear their language on their own phone, in up to 76 languages."],
-  ["nbridge", "Booking, approval and door access in one connected system.", "An approved reservation issues a temporary digital key and delivers it over KakaoTalk."],
-  ["bmfmediahub", "Secure video review for teams handling large files.", "Uploads of up to 5 GB go straight to private storage, and the database controls who can view or approve."],
-  ["wintrans", "Live multilingual captions that scale with the audience.", "Each language is translated once and shared, so more listeners do not mean more translation cost."],
-];
-
 const fileOf = (p: Pick<Project, "image">) => p.image?.match(/([^/]+)\.\w+$/)?.[1] ?? "";
 export const caseOf = (p: Pick<Project, "image">): Case | undefined => (Object.hasOwn(CASES, fileOf(p)) ? CASES[fileOf(p)] : undefined);
 export const slugOf = (p: Pick<Project, "id" | "image">) => caseOf(p)?.slug ?? String(p.id);
