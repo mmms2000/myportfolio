@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CASES, KINDS, caseOf, isLive, slugOf } from "./cases.ts";
 import { SEED, parseProject } from "./projects.ts";
-import { countsHere, deviceOf, parseVisit } from "./visits.ts";
+import { countsHere, deviceOf, duration, ipKey, parseTime, parseVisit } from "./visits.ts";
 
 process.env.ADMIN_PASSWORD = "correct horse battery staple";
 const { checkPassword, makeToken, verifyToken } = await import("./auth.ts");
@@ -103,4 +103,28 @@ test("visits: source, device and place", () => {
     [{ DATABASE_URL: live, VERCEL_ENV: "production" }, { DATABASE_URL: live, VERCEL_ENV: "preview" }, { DATABASE_URL: live }, { DATABASE_URL: local }, {}].map(countsHere),
     [true, false, false, true, false],
   );
+});
+
+test("visits: time spent", () => {
+  const view = "3f2b8c1e-0d4a-4b7e-9a61-5c2d8e7f9012";
+  assert.deepEqual(parseTime({ view, seconds: 75 }), { view, seconds: 75 });
+  assert.equal(parseTime({ view, seconds: 1e9 })!.seconds, 86400);
+  for (const bad of [null, {}, { view: "1", seconds: 5 }, { view, seconds: -1 }, { view, seconds: 1.5 }, { view, seconds: "5" }]) assert.equal(parseTime(bad), null);
+  assert.deepEqual([null, 0, 59, 75, 3720].map(duration), ["–", "0s", "59s", "1m 15s", "1h 2m"]);
+});
+
+test("visits: who comes back", () => {
+  const id = "3f2b8c1e-0d4a-4b7e-9a61-5c2d8e7f9012";
+  const person = (h: Record<string, string>, entry = true) =>
+    parseVisit({ path: "/", entry }, new Headers({ "user-agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/140", ...h }), "k")!.person;
+  assert.equal(person({ cookie: `a=1; visitor=${id}` }), id);
+  assert.equal(person({ cookie: `visitor=${id}` }, false), id);
+  assert.match(person({})!, /^[0-9a-f-]{36}$/);
+  assert.notEqual(person({}), person({}));
+  assert.notEqual(person({ cookie: "visitor='; drop table visits" }), "'; drop table visits");
+  assert.equal(person({}, false), null); // cookies blocked: not a new person on every page
+  for (const h of [{ "x-vercel-ip-country": "DE" }, { "sec-gpc": "1" }] as Record<string, string>[]) assert.equal(person({ cookie: `visitor=${id}`, ...h }), null);
+  const key = (ip: string) => ipKey(new Headers({ "x-forwarded-for": ip }), "k");
+  assert.equal(key("1.2.3.4"), key("1.2.3.4"));
+  assert.notEqual(key("1.2.3.4"), key("1.2.3.5"));
 });

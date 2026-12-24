@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { hasDb, listProjects } from "@/lib/db.ts";
+import { freshProjects, hasDb } from "@/lib/db.ts";
 import { isAdmin } from "@/lib/session.ts";
 import { AdminPanel, LoginForm } from "./AdminPanel";
 
@@ -15,5 +15,5 @@ export default async function AdminPage() {
     );
   }
   if (!(await isAdmin())) return <LoginForm />;
-  return <AdminPanel initial={await listProjects()} hasDb={hasDb} />;
+  return <AdminPanel initial={await freshProjects()} hasDb={hasDb} />;
 }

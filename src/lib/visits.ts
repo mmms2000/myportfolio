@@ -1,8 +1,10 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 
 // What one page view becomes. No IP address and no full referrer URL is ever kept.
 export type VisitInput = {
-  visitor: string;
+  view: string | null; // names this page view, so the time spent can be added when they leave
+  person: string | null; // random id from their cookie: the same browser on any day. null: not remembered
+  visitor: string; // the same browser on one day, without a cookie
   path: string;
   source: string | null; // null: moved here from another page of this site
   medium: string | null;
@@ -14,7 +16,20 @@ export type VisitInput = {
   os: string;
   browser: string;
 };
-export type Visit = Omit<VisitInput, "visitor"> & { id: string; at: Date };
+// One visit: page views less than half an hour apart.
+export type Stay = Pick<VisitInput, "source" | "medium" | "campaign"> & {
+  at: string;
+  day: string;
+  views: number;
+  seconds: number | null;
+  pages: { at: string; path: string; seconds: number | null }[];
+};
+export type Visitor = Pick<VisitInput, "country" | "city" | "device" | "os" | "browser"> & {
+  id: string;
+  visits: number; // since the first record, not only the chosen period
+  first: Date;
+  stays: Stay[]; // newest first
+};
 
 export const TZ = "Asia/Seoul";
 // (?<!cu): CUBOT is a phone brand
@@ -75,12 +90,39 @@ function sourceOf(ua: string, utm: string | null, referrer: string | null, host:
   return first(ua, APPS)?.toLowerCase() ?? "direct";
 }
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const uuid = (v: unknown) => (typeof v === "string" && UUID.test(v) ? v : null);
+
+export function parseTime(body: unknown): { view: string; seconds: number } | null {
+  const { view, seconds } = (body ?? {}) as Record<string, unknown>;
+  const id = uuid(view);
+  return id && Number.isInteger(seconds) && (seconds as number) > 0 ? { view: id, seconds: Math.min(seconds as number, 86400) } : null;
+}
+
+// null: they left before it could be measured, or the visit is older than this feature
+export function duration(s: number | null): string {
+  if (s === null) return "–";
+  if (s < 60) return `${s}s`;
+  return s < 3600 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
+}
+
 // Only the live site counts: not Vercel previews, nor a laptop pointed at the live database.
 export function countsHere(env: Record<string, string | undefined>): boolean {
   if (!env.DATABASE_URL) return false;
   if (env.VERCEL_ENV) return env.VERCEL_ENV === "production";
   return ["localhost", "127.0.0.1"].includes(new URL(env.DATABASE_URL).hostname);
 }
+
+export const VISITOR_COOKIE = "visitor";
+// The law there wants consent before a cookie like this, so these visitors are only recognised within a day.
+const CONSENT_FIRST = /^(AT|BE|BG|CY|CZ|DE|DK|EE|ES|FI|FR|GB|GR|HR|HU|IE|IS|IT|LI|LT|LU|LV|MT|NL|NO|PL|PT|RO|SE|SI|SK)$/;
+
+const daily = (secret: string, now: Date, s: string) =>
+  createHmac("sha256", secret).update(`${now.toLocaleDateString("en-CA", { timeZone: TZ })}|${s}`).digest("base64url").slice(0, 22);
+const ipOf = (h: Headers) => h.get("x-forwarded-for")?.split(",")[0].trim() ?? "";
+
+// Names an address for rate limits without keeping it.
+export const ipKey = (h: Headers, secret: string, now = new Date()) => daily(secret, now, ipOf(h));
 
 // Anyone can call the endpoint, so nothing in the body is trusted: null means don't record.
 export function parseVisit(body: unknown, h: Headers, secret: string, now = new Date()): VisitInput | null {
@@ -100,12 +142,15 @@ export function parseVisit(body: unknown, h: Headers, secret: string, now = new 
     }
   };
   const country = place("x-vercel-ip-country");
-  const day = now.toLocaleDateString("en-CA", { timeZone: TZ });
-  const ip = h.get("x-forwarded-for")?.split(",")[0].trim() ?? "";
   const entry = b.entry === true;
+  const known = uuid(h.get("cookie")?.match(/(?:^|;\s*)visitor=([^;]*)/)?.[1]);
+  // Sec-GPC: the browser asks sites not to track
+  const remember = !CONSENT_FIRST.test(country ?? "") && h.get("sec-gpc") !== "1";
   return {
-    // same person, same day -> same value; it can't be turned back into an address or linked across days
-    visitor: createHmac("sha256", secret).update(`${day}|${ip}|${ua}`).digest("base64url").slice(0, 22),
+    view: uuid(b.view),
+    person: remember ? known ?? (entry ? randomUUID() : null) : null,
+    // it can't be turned back into an address or linked across days
+    visitor: daily(secret, now, `${ipOf(h)}|${ua}`),
     path,
     source: entry ? sourceOf(ua, text(q.get("utm_source")), text(b.referrer, 500), h.get("host")) : null,
     medium: entry ? text(q.get("utm_medium")) : null,

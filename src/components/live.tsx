@@ -297,8 +297,8 @@ export function Marquee({ items }: { items: string[] }) {
 }
 
 // Vertical scroll drives a horizontal rail while the section is pinned.
-// Only on mouse-driven screens tall enough for it, without reduced motion; everyone else
-// gets a native swipeable scroll-snap row.
+// On phones a sideways swipe moves it too. Very low screens and reduced motion
+// get a native swipeable scroll-snap row.
 export function WorkRail({ head, children }: { head: React.ReactNode; children: React.ReactNode }) {
   const outer = useRef<HTMLElement>(null);
   const track = useRef<HTMLDivElement>(null);
@@ -306,7 +306,7 @@ export function WorkRail({ head, children }: { head: React.ReactNode; children: 
   const [pin, setPin] = useState(false);
 
   useEffect(() => {
-    const mq = matchMedia("(min-height: 520px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
+    const mq = matchMedia("(min-height: 520px) and (prefers-reduced-motion: no-preference)");
     const sync = () => setPin(mq.matches);
     sync();
     mq.addEventListener("change", sync);
@@ -352,7 +352,7 @@ export function WorkRail({ head, children }: { head: React.ReactNode; children: 
     };
     const measure = () => {
       dist = Math.max(0, tr.scrollWidth - tr.clientWidth);
-      o.style.height = `calc(100vh + ${dist}px)`;
+      o.style.height = `calc(100svh + ${dist}px)`;
       onScroll();
     };
     const onScroll = () => {
@@ -360,6 +360,31 @@ export function WorkRail({ head, children }: { head: React.ReactNode; children: 
       last = performance.now() - 16;
       raf = requestAnimationFrame(update);
     };
+    // The track is touch-action: pan-y, so only sideways swipes arrive here.
+    let px = 0, pt = 0, speed = 0, held = false;
+    const down = (e: PointerEvent) => {
+      held = e.pointerType === "touch" && e.isPrimary;
+      px = e.clientX;
+      pt = e.timeStamp;
+      speed = 0;
+    };
+    const move = (e: PointerEvent) => {
+      if (!held) return;
+      const d = px - e.clientX;
+      speed = d / Math.max(1, e.timeStamp - pt);
+      px = e.clientX;
+      pt = e.timeStamp;
+      scrollBy({ top: d, behavior: "instant" });
+    };
+    const up = (e: PointerEvent) => {
+      if (held && Math.abs(speed) > 0.2 && e.timeStamp - pt < 80) scrollBy({ top: speed * 260, behavior: "smooth" });
+      held = false;
+    };
+    const drop = () => void (held = false); // the browser took over for a vertical scroll
+    tr.addEventListener("pointerdown", down);
+    tr.addEventListener("pointermove", move);
+    tr.addEventListener("pointerup", up);
+    tr.addEventListener("pointercancel", drop);
     const ro = new ResizeObserver(measure);
     ro.observe(tr);
     addEventListener("resize", measure);
@@ -367,6 +392,10 @@ export function WorkRail({ head, children }: { head: React.ReactNode; children: 
     measure();
     return () => {
       ro.disconnect();
+      tr.removeEventListener("pointerdown", down);
+      tr.removeEventListener("pointermove", move);
+      tr.removeEventListener("pointerup", up);
+      tr.removeEventListener("pointercancel", drop);
       removeEventListener("resize", measure);
       removeEventListener("scroll", onScroll);
       cancelAnimationFrame(raf);

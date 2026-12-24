@@ -1,12 +1,7 @@
 import { revalidatePath } from "next/cache";
-import { createProject, listProjects, reorderProjects } from "@/lib/db.ts";
+import { createProject, reorderProjects } from "@/lib/db.ts";
 import { parseProject } from "@/lib/projects.ts";
 import { guard } from "@/lib/session.ts";
-
-// GET -> all projects in display order (public, same data as the home page)
-export async function GET() {
-  return Response.json(await listProjects());
-}
 
 // POST <project> -> creates it at the top of the list
 export async function POST(req: Request) {

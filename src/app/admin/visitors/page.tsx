@@ -3,7 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { hasDb, visitStats } from "@/lib/db.ts";
 import { isAdmin } from "@/lib/session.ts";
-import { TZ } from "@/lib/visits.ts";
+import { TZ, duration, type Stay, type Visitor } from "@/lib/visits.ts";
+import { VisitorTable, type Row } from "./VisitorTable";
 
 export const metadata: Metadata = { title: "Visitors", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -12,6 +13,7 @@ const RANGES = [7, 30, 90];
 const names = new Intl.DisplayNames(["en"], { type: "region" });
 const country = (code: string | null) => (code ? names.of(code) ?? code : "Unknown");
 const time = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+const clock = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
 const card = "bg-card rounded-lg shadow-xs p-5";
 
 export default async function VisitorsPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
@@ -41,14 +43,36 @@ export default async function VisitorsPage({ searchParams }: { searchParams: Pro
   );
 }
 
+const fromOf = (s: Stay) => [s.source, s.medium, s.campaign].filter(Boolean).join(" / ") || "Already on the site";
+const placeOf = (v: Visitor) => (v.country ? [v.city, country(v.country)].filter(Boolean).join(", ") : "Unknown");
+
+const toRow = (v: Visitor): Row => ({
+  id: v.id,
+  last: time.format(new Date(v.stays[0].at)),
+  first: time.format(v.first),
+  from: fromOf(v.stays[0]),
+  place: placeOf(v),
+  device: v.device,
+  browser: `${v.browser} on ${v.os}`,
+  visits: v.visits,
+  stays: v.stays.slice(0, 4).map((s) => ({
+    time: time.format(new Date(s.at)),
+    from: fromOf(s),
+    spent: duration(s.seconds),
+    views: s.views,
+    pages: s.pages.slice(0, 5).map((p) => ({ time: clock.format(new Date(p.at)), path: p.path, spent: duration(p.seconds) })),
+  })),
+});
+
 async function Stats({ days }: { days: number }) {
-  const { daily, sources, countries, cities, devices, browsers, pages, recent } = await visitStats(days);
-  const visitors = daily.reduce((n, d) => n + d.visitors, 0), views = daily.reduce((n, d) => n + d.views, 0);
+  const { total, daily, sources, countries, cities, devices, browsers, pages, people } = await visitStats(days);
+  const back = people.filter((v) => v.visits > 1).length; // ponytail: counts the latest 500 people
+  const visits = people.flatMap((v) => v.stays.map((s, i) => ({ v, s, nth: v.visits - i })));
   const top = Math.max(1, ...daily.map((d) => d.visitors));
   return (
     <>
-      <dl className="grid grid-cols-2 gap-4">
-        {[["Visitors", visitors, "counted once per day"], ["Page views", views, "every page opened"]].map(([label, n, note]) => (
+      <dl className="grid grid-cols-2 gap-4 md:grid-cols-3">
+        {([["Visitors", total.visitors, "different browsers"], ["Came back", back, "visited more than once"], ["Page views", total.views, "every page opened"]] as const).map(([label, n, note]) => (
           <div key={label} className={card}>
             <dt className="text-sm text-muted-foreground">{label}</dt>
             <dd className="text-4xl font-bold">{n.toLocaleString("en")}</dd>
@@ -62,12 +86,9 @@ async function Stats({ days }: { days: number }) {
         <div className="relative flex h-40 items-stretch gap-[2px] border-b" aria-hidden>
           <span className="absolute inset-x-0 top-0 border-t text-xs text-muted-foreground">{top}</span>
           {daily.map((d, i) => (
-            <div key={d.day} className="group relative flex min-w-0 flex-1 items-end justify-center">
+            <div key={d.day} className="group flex min-w-0 flex-1 items-end justify-center">
               <div className="w-full max-w-6 rounded-t bg-primary group-hover:opacity-75" style={{ height: `${(d.visitors / top) * 100}%` }} />
-              <div className={`pointer-events-none absolute top-2 z-10 hidden whitespace-nowrap rounded-md border bg-background px-2 py-1 text-xs group-hover:block ${i < daily.length / 2 ? "left-0" : "right-0"}`}>
-                <b>{d.visitors}</b> visitors · {d.views} views<br />
-                <span className="text-muted-foreground">{d.day}</span>
-              </div>
+              <DayCard day={d} visits={visits.filter((x) => x.s.day === d.day)} left={i < daily.length / 2} at={(i + 0.5) / daily.length} />
             </div>
           ))}
         </div>
@@ -94,29 +115,41 @@ async function Stats({ days }: { days: number }) {
       </div>
 
       <section className={card}>
-        <h2 className="mb-3 font-semibold">Latest page views</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full whitespace-nowrap text-left text-sm">
-            <thead>
-              <tr className="text-muted-foreground">{["Time (Seoul)", "Came from", "Place", "Device", "Browser", "Page"].map((h) => <th key={h} className="pb-2 pr-5 font-medium">{h}</th>)}</tr>
-            </thead>
-            <tbody>
-              {recent.map((v) => (
-                <tr key={v.id} className="border-t [&>td]:py-2 [&>td]:pr-5">
-                  <td className="tabular-nums">{time.format(v.at)}</td>
-                  <td>{v.source ? [v.source, v.medium, v.campaign].filter(Boolean).join(" / ") : <span className="text-muted-foreground">same visit</span>}</td>
-                  <td>{v.country ? [v.city, country(v.country)].filter(Boolean).join(", ") : "Unknown"}</td>
-                  <td>{v.device}</td>
-                  <td>{v.browser} on {v.os}</td>
-                  <td>{v.path}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {!recent.length && <p className="text-sm text-muted-foreground">No visits yet.</p>}
-        </div>
+        <h2 className="font-semibold">Latest visitors</h2>
+        <p className="mb-3 text-sm text-muted-foreground">Point at or tap a row to see their latest visits: when, how long and which pages.</p>
+        {people.length ? <VisitorTable rows={people.slice(0, 50).map(toRow)} /> : <p className="text-sm text-muted-foreground">No visits yet.</p>}
       </section>
     </>
+  );
+}
+
+const LISTED = 6;
+
+// Beside the hovered bar on wide screens, across the chart on narrow ones. Phones have no hover; the list below has the same details.
+function DayCard({ day, visits, left, at }: {
+  day: { day: string; visitors: number; views: number }; visits: { v: Visitor; s: Stay; nth: number }[]; left: boolean; at: number;
+}) {
+  const side = left ? { "--l": `calc(${at * 100}% + 1.25rem)`, "--r": "auto" } : { "--l": "auto", "--r": `calc(${(1 - at) * 100}% + 1.25rem)` };
+  return (
+    <div style={side as React.CSSProperties}
+      className="pointer-events-none absolute inset-x-0 top-2 z-10 hidden rounded-md border bg-background p-3 text-xs shadow-lg group-hover:block md:left-[var(--l)] md:right-[var(--r)] md:w-96">
+      <p><b>{day.visitors}</b> visitors · {day.views} views <span className="text-muted-foreground">· {day.day}</span></p>
+      {visits.length > 0 && (
+        <ul className="mt-2 space-y-2 border-t pt-2">
+          {visits.slice(0, LISTED).map(({ v, s, nth }) => (
+            <li key={v.id + nth} className="flex gap-3">
+              <span className="tabular-nums text-muted-foreground">{clock.format(new Date(s.at))}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">{v.device} · {fromOf(s)}</span>
+                <span className="block truncate text-muted-foreground">{placeOf(v)}{v.visits > 1 && ` · visit ${nth} of ${v.visits}`}</span>
+              </span>
+              <span className="text-right tabular-nums">{duration(s.seconds)}<span className="block text-muted-foreground">{s.views} {s.views === 1 ? "page" : "pages"}</span></span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {visits.length > LISTED && <p className="mt-2 text-muted-foreground">and {visits.length - LISTED} more</p>}
+    </div>
   );
 }
 
