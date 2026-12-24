@@ -21,6 +21,53 @@ export type Case = {
 
 // Keyed by image file name: titles are editable, screenshots rarely change.
 export const CASES: Record<string, Case> = {
+  pluspresenter: {
+    slug: "pluspresenter",
+    kind: "Live event",
+    start: "2026-10-23",
+    accent: "var(--violet)",
+    role: "Solo developer",
+    lead: "A presentation console for live services and events, operated from the browser.",
+    needs: "The operator has to see what is live and what comes next, while the audience and the people on stage each need a different picture from the same slide.",
+    steps: [
+      ["Separate audience and stage outputs", "The audience sees the slide. The stage display can add the next lines, notes, a timer and messages from the operator."],
+      ["Video output without screen sharing", "A companion app for macOS and Windows renders each output itself and sends it to OBS over the local network as NDI."],
+      ["Files stay on the computer", "PowerPoint and PDF files are converted in the browser. Presentations and media are kept locally, and only settings sync with the account."],
+    ],
+    log: [
+      ["2026-10-23", "First release: console, slide editor and reusable themes"],
+      ["2026-10-24", "NDI outputs and a Burmese Bible beside the Korean one"],
+      ["2026-10-26", "Stage layout editor and automatic saving to a local folder"],
+      ["2026-11-07", "Windows installer for the companion app"],
+      ["2026-11-11", "Member accounts with synchronized settings"],
+      ["2026-11-13", "PowerPoint and PDF import"],
+      ["2026-12-19", "Entrance and exit transitions for each object"],
+    ],
+    facts: [[2, "", "Bible translations, Burmese and Korean"], [300, "", "slides per imported file"], [2, "", "desktop platforms for NDI output"]],
+  },
+  mims: {
+    slug: "mims",
+    kind: "Operations",
+    start: "2026-10-22",
+    accent: "var(--mint)",
+    role: "Main developer",
+    lead: "One system for missionary administration and finance, built to replace separate Excel files.",
+    needs: "Staff need to know what is due next, see how a record looked on any past date, and give each role access only to the information it needs.",
+    steps: [
+      ["History instead of overwriting", "Assignments, locations and support are stored with their dates, so a report can show the situation on any chosen day."],
+      ["Deadlines on one dashboard", "Ending assignments, reviews, sabbaticals, returns and insurance are collected in one place and sorted by the days left."],
+      ["A checked move from Excel", "Existing records are imported from a standard workbook. Every row is validated and previewed before anything is saved."],
+    ],
+    log: [
+      ["2026-10-22", "Project started with shared development rules"],
+      ["2026-11-12", "Data model, calculation rules, API and sign-in"],
+      ["2026-12-03", "Missionary list, search and detail screens"],
+      ["2026-12-21", "Administration and finance modules connected"],
+      ["2026-12-23", "Reports by reference date, advanced search and Excel export"],
+      ["2026-12-24", "Monthly finance, deadline dashboard and a new interface"],
+    ],
+    facts: [[7, "", "user roles with separate permissions"], [12, "", "task lists on the dashboard"], [4, "", "deadline ranges, from 30 to 365 days"]],
+  },
   bmfmediahub: {
     slug: "bmf-media-hub",
     kind: "Operations",

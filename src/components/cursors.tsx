@@ -22,6 +22,8 @@ type Note = [text: string, x: number, y: number];
 // Comments on project screenshots, by image file name. Each one is about what
 // is visible at that point. Projects without an entry simply get no comments.
 const SHOTS: Record<string, Note[]> = {
+  pluspresenter: [["chorus is live ✓", 0.28, 0.5], ["what the audience sees", 0.86, 0.33]],
+  mims: [["days left, at a glance", 0.88, 0.565], ["sample data only ✓", 0.5, 0.565]],
   bmfmediahub: [["invite only, good", 0.56, 0.37], ["English or 한국어 ✓", 0.55, 0.81]],
   bmfweb: [["warm welcome", 0.53, 0.34], ["Sundays, 11:30 ✓", 0.23, 0.73]],
   marvelroulette: [["100 marbles, ready to roll", 0.48, 0.37], ["so many tracks", 0.2, 0.45]],

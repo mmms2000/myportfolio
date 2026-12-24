@@ -14,6 +14,26 @@ export type ProjectInput = Omit<Project, "id">;
 // Seeds an empty database, and is what the site shows when DATABASE_URL isn't set.
 export const SEED: ProjectInput[] = [
   {
+    title: "PlusPresenter — 웹 프레젠테이션 송출 콘솔",
+    description:
+      "A browser-based console for running slides, scripture and media at live services and events. The audience and the stage each get their own output, PowerPoint and PDF files are converted in the browser without an upload, and a companion app for macOS and Windows sends the picture to OBS over the local network as NDI.",
+    image: "/projects/pluspresenter.jpg",
+    tags: ["Next.js", "TypeScript", "PostgreSQL", "NDI", "Electron", "C++", "PDF.js"],
+    demoUrl: "https://pluspresenter.vercel.app",
+    githubUrl: null,
+    private: true,
+  },
+  {
+    title: "MIMS — 선교사 통합 관리 시스템",
+    description:
+      "An internal system for a church in Korea that brings missionary administration and finance, previously kept in Excel, into one web application. It covers assignments, reviews, sabbaticals, travel requests, insurance, monthly finance and reports, and the dashboard lists what is due next. The screenshot shows sample data only.",
+    image: "/projects/mims.jpg",
+    tags: ["Next.js", "TypeScript", "PostgreSQL", "Prisma", "Cloudflare R2", "Zod", "ExcelJS", "Vitest"],
+    demoUrl: null,
+    githubUrl: null,
+    private: true,
+  },
+  {
     title: "BMF Media Hub — 영상팀 협업 툴",
     description:
       "An invite-only workspace for a church media team's three sub-teams: projects, draft uploads with comments, final approval and original-file downloads. Permissions for admins, leads and members are enforced in the database with Row Level Security, and large video files go straight to Cloudflare R2.",
