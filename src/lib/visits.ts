@@ -17,16 +17,14 @@ export type VisitInput = {
   browser: string;
 };
 // One visit: page views less than half an hour apart.
-export type Stay = Pick<VisitInput, "source" | "medium" | "campaign"> & {
+export type Stay = Pick<VisitInput, "source" | "medium" | "campaign" | "country" | "city" | "device" | "os" | "browser"> & {
   at: string;
-  views: number;
   seconds: number | null;
   pages: { at: string; path: string; seconds: number | null }[];
 };
-export type Visitor = Pick<VisitInput, "country" | "city" | "device" | "os" | "browser"> & {
+export type Visitor = {
   id: string;
-  visits: number; // since the first record, not only the chosen period
-  first: Date;
+  visits: number; // since the first record, not only the last 90 days
   stays: Stay[]; // newest first
 };
 
@@ -96,13 +94,6 @@ export function parseTime(body: unknown): { view: string; seconds: number } | nu
   const { view, seconds } = (body ?? {}) as Record<string, unknown>;
   const id = uuid(view);
   return id && Number.isInteger(seconds) && (seconds as number) > 0 ? { view: id, seconds: Math.min(seconds as number, 86400) } : null;
-}
-
-// null: they left before it could be measured, or the visit is older than this feature
-export function duration(s: number | null): string {
-  if (s === null) return "–";
-  if (s < 60) return `${s}s`;
-  return s < 3600 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
 }
 
 // Only the live site counts: not Vercel previews, nor a laptop pointed at the live database.

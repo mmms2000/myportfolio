@@ -158,56 +158,35 @@ export async function addVisitTime(view: string, seconds: number): Promise<void>
   await q`update visits set seconds = greatest(seconds, ${seconds}::int) where view = ${view}::uuid and at > now() - interval '1 day'`;
 }
 
-type Count = { a: string | null; b: string | null; n: number };
+export const MOST = 1000;
 
-// The last `days` days, today included, in Seoul time. `day` (YYYY-MM-DD) narrows the lists to that one day.
-export async function visitStats(days: number, day: string | null = null) {
+// Everyone seen in the last 90 days, today included, in Seoul time, with every visit they made.
+async function readVisitors(): Promise<Visitor[]> {
   const q = await db();
-  const since = q`(date_trunc('day', now() at time zone ${TZ}) - make_interval(days => ${days - 1})) at time zone ${TZ}`;
-  const who = q`coalesce(person::text, visitor)`;
-  const top = (a: string, b?: string) => q<Count[]>`
-    select ${q(a)} as a, ${b ? q(b) : q`null`} as b, count(distinct ${who})::int as n
-    from visits where at >= ${since} ${day ? q`and to_char(at at time zone ${TZ}, 'YYYY-MM-DD') = ${day}` : q``} ${a === "source" ? q`and source is not null` : q``}
-    group by 1, 2 order by n desc, a limit 8`;
-  const [[total], daily, people, sources, countries, cities, devices, browsers, pages] = await Promise.all([
-    q<{ visitors: number; views: number }[]>`
-      select count(distinct ${who})::int as visitors, count(*)::int as views from visits where at >= ${since}`,
-    q<{ day: string; views: number; visitors: number }[]>`
-      select to_char(d, 'YYYY-MM-DD') as day, count(v.id)::int as views, count(distinct ${who})::int as visitors
-      from generate_series(date_trunc('day', now() at time zone ${TZ}) - make_interval(days => ${days - 1}),
-                           date_trunc('day', now() at time zone ${TZ}), interval '1 day') as d
-      left join visits v on v.at >= d at time zone ${TZ} and v.at < (d + interval '1 day') at time zone ${TZ}
-      group by d order by d`,
-    // everyone seen in the period, with every visit they ever made
-    q<Visitor[]>`
-      with v as (select *, ${who} as who from visits),
-      marked as (
-        select *, coalesce(at - lag(at + make_interval(secs => coalesce(seconds, 0))) over w > interval '30 minutes', true) as arrived
-        from v where who in (select who from v where at >= ${since}) window w as (partition by who order by at, id)),
-      numbered as (select *, count(*) filter (where arrived) over (partition by who order by at, id) as nth from marked),
-      stays as (
-        select who, min(at) as began, count(*)::int as views, sum(seconds)::int as seconds,
-          (array_agg(source order by at, id) filter (where source is not null))[1] as source,
-          (array_agg(medium order by at, id) filter (where source is not null))[1] as medium,
-          (array_agg(campaign order by at, id) filter (where source is not null))[1] as campaign,
-          (array_agg(country order by at, id))[1] as country, (array_agg(city order by at, id))[1] as city,
-          (array_agg(device order by at, id))[1] as device, (array_agg(os order by at, id))[1] as os,
-          (array_agg(browser order by at, id))[1] as browser,
-          json_agg(json_build_object('at', at, 'path', path, 'seconds', seconds) order by at, id) as pages
-        from numbered group by who, nth)
-      select who as id, count(*)::int as visits, min(began) as first,
-        (array_agg(country order by began desc))[1] as country, (array_agg(city order by began desc))[1] as city,
-        (array_agg(device order by began desc))[1] as device, (array_agg(os order by began desc))[1] as os,
-        (array_agg(browser order by began desc))[1] as browser,
-        json_agg(json_build_object('at', began, 'source', source, 'medium', medium,
-          'campaign', campaign, 'views', views, 'seconds', seconds, 'pages', pages) order by began desc) as stays
-      from stays group by who order by max(began) desc limit 500`,
-    top("source", "medium"),
-    top("country"),
-    top("city", "country"),
-    top("device"),
-    top("browser", "os"),
-    top("path"),
-  ]);
-  return { total, daily, people, sources, countries, cities, devices, browsers, pages };
+  return [...await q<Visitor[]>`
+    with v as (select *, coalesce(person::text, visitor) as who from visits),
+    marked as (
+      select *, coalesce(at - lag(at + make_interval(secs => coalesce(seconds, 0))) over w > interval '30 minutes', true) as arrived
+      from v where who in (
+        select who from v where at >= (date_trunc('day', now() at time zone ${TZ}) - interval '89 days') at time zone ${TZ}
+        group by who order by max(at) desc limit ${MOST})
+      window w as (partition by who order by at, id)),
+    numbered as (select *, count(*) filter (where arrived) over (partition by who order by at, id) as nth from marked),
+    stays as (
+      select who, min(at) as began, json_build_object(
+        'at', min(at), 'seconds', sum(seconds),
+        'source', (array_agg(source order by at, id) filter (where source is not null))[1],
+        'medium', (array_agg(medium order by at, id) filter (where source is not null))[1],
+        'campaign', (array_agg(campaign order by at, id) filter (where source is not null))[1],
+        'country', (array_agg(country order by at, id))[1], 'city', (array_agg(city order by at, id))[1],
+        'device', (array_agg(device order by at, id))[1], 'os', (array_agg(os order by at, id))[1],
+        'browser', (array_agg(browser order by at, id))[1],
+        'pages', json_agg(json_build_object('at', at, 'path', path, 'seconds', seconds) order by at, id)) as stay
+      from numbered group by who, nth)
+    select who as id, count(*)::int as visits, json_agg(stay order by began desc) as stays
+    from stays group by who order by max(began) desc`];
 }
+
+// Read at most once a minute. The minute is part of the key, so an old copy is never shown after a quiet day.
+const cachedVisitors = unstable_cache((minute: number) => (void minute, readVisitors()), ["visitors", process.env.VERCEL_GIT_COMMIT_SHA ?? ""], { revalidate: 60 });
+export const listVisitors = () => cachedVisitors(Math.floor(Date.now() / 60_000));

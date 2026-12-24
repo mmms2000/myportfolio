@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CASES, KINDS, caseOf, isLive, slugOf } from "./cases.ts";
 import { SEED, parseProject } from "./projects.ts";
-import { countsHere, deviceOf, duration, ipKey, parseTime, parseVisit } from "./visits.ts";
+import { duration, summarise } from "./stats.ts";
+import { countsHere, deviceOf, ipKey, parseTime, parseVisit } from "./visits.ts";
 
 process.env.ADMIN_PASSWORD = "correct horse battery staple";
 const { checkPassword, makeToken, verifyToken } = await import("./auth.ts");
@@ -127,4 +128,19 @@ test("visits: who comes back", () => {
   const key = (ip: string) => ipKey(new Headers({ "x-forwarded-for": ip }), "k");
   assert.equal(key("1.2.3.4"), key("1.2.3.4"));
   assert.notEqual(key("1.2.3.4"), key("1.2.3.5"));
+});
+
+test("visits: counts per day and period", () => {
+  const stay = (source: string | null, ...pages: [string, string][]) =>
+    ({ source, device: "Mac", country: "Unknown", city: "Unknown", browser: "Chrome", pages: pages.map(([day, path]) => ({ day, path })) });
+  const people = [
+    { id: "a", visits: 2, stays: [stay(null, ["2026-01-03", "/"]), stay("instagram", ["2026-01-01", "/"], ["2026-01-02", "/work"])] }, // over midnight
+    { id: "b", visits: 1, stays: [stay("instagram", ["2026-01-02", "/"], ["2026-01-02", "/"])] },
+    { id: "c", visits: 1, stays: [stay("google", ["2025-12-01", "/"])] }, // outside
+  ];
+  const all = summarise(people, ["2026-01-01", "2026-01-02", "2026-01-03"]);
+  assert.deepEqual([all.seen.size, all.back, all.views], [2, 1, 5]);
+  assert.deepEqual(all.daily.map((d) => [d.visitors, d.views]), [[1, 1], [2, 3], [1, 1]]);
+  assert.deepEqual(all.top.source, [{ name: "instagram", n: 2 }]);
+  assert.deepEqual(summarise(people, ["2026-01-02"]).top.path, [{ name: "/", n: 1 }, { name: "/work", n: 1 }]);
 });
