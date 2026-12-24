@@ -2,7 +2,10 @@
 
 import { Menu, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { EMAIL, LINKS } from "@/lib/site.ts";
 import { CURSORS, Cursors, You } from "./cursors";
+import { Go } from "./go";
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -20,15 +23,16 @@ export function Clock() {
 }
 
 const NAV = [
-  ["01", "Index", "#top"],
-  ["02", "About", "#about"],
-  ["03", "Work", "#work"],
-  ["04", "Stack", "#stack"],
-  ["05", "Contact", "#contact"],
+  ["01", "Index", "/"],
+  ["02", "Work", "/work"],
+  ["03", "About", "/about"],
+  ["04", "Contact", "/contact"],
 ];
 const FACES = CURSORS.slice(0, 4).map(([name, color]) => [name[0], color]);
 
 export function Header({ live }: { live: number }) {
+  const path = usePathname();
+  const bar = useRef<HTMLElement>(null);
   const [open, setOpen] = useState(false);
   // null until mounted; then the visitor's last choice, else off for reduced motion
   const [on, setOn] = useState<boolean | null>(null);
@@ -40,66 +44,123 @@ export function Header({ live }: { live: number }) {
     localStorage.setItem("cursors", on ? "off" : "on");
     setOn(!on);
   };
+
+  // Out of the way going down, back as a floating bar going up.
+  useEffect(() => {
+    let y = scrollY;
+    const onScroll = () => {
+      const d = scrollY - y;
+      if (Math.abs(d) < 6 && scrollY > 40) return;
+      bar.current!.dataset.at = scrollY <= 40 ? "top" : d > 0 ? "away" : "up";
+      y = scrollY;
+    };
+    addEventListener("scroll", onScroll, { passive: true });
+    return () => removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => setOpen(false), [path]);
+  useEffect(() => {
+    if (!open) return;
+    const root = document.documentElement;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onResize = () => innerWidth >= 900 && setOpen(false);
+    root.style.overflow = "hidden";
+    addEventListener("keydown", onKey);
+    addEventListener("resize", onResize);
+    return () => {
+      root.style.overflow = "";
+      removeEventListener("keydown", onKey);
+      removeEventListener("resize", onResize);
+    };
+  }, [open]);
+
+  const links = NAV.map(([n, label, href], i) => (
+    <Go
+      key={href}
+      href={href}
+      style={{ "--i": i } as React.CSSProperties}
+      aria-current={path === href ? "page" : href !== "/" && path.startsWith(href) ? "true" : undefined}
+      onClick={() => path === href && setOpen(false)}
+    >
+      <small>{n}</small>
+      {label}
+    </Go>
+  ));
+
   return (
     <>
-    <header className="hdr">
-      <a href="#top" className="logo">
-        <span className="logo-mark">M</span>moses<i>.</i>
-      </a>
-      <nav className={open ? "nav open" : "nav"} onClick={() => setOpen(false)}>
-        {NAV.map(([n, label, href]) => (
-          <a key={href} href={href}>
-            <small>{n}</small>
-            {label}
-          </a>
-        ))}
-      </nav>
-      <div className="hdr-meta">
-        <span className="mono dim hide-sm">
-          Busan <Clock />
-        </span>
-        <button type="button" className="live-pill" aria-pressed={on !== false} title={on === false ? "Show live cursors" : "Hide live cursors"} onClick={toggle}>
-          <span className="faces" aria-hidden>
-            {FACES.map(([l, c]) => (
-              <b key={c} style={{ background: c }}>{l}</b>
-            ))}
+      <header ref={bar} className={open ? "hdr open" : "hdr"} data-at="top">
+        <Go href="/" className="logo" aria-label="Moses, home">
+          <span className="logo-mark">M</span>moses<i>.</i>
+        </Go>
+        <nav className="nav" aria-label="Main">{links}</nav>
+        <div className="hdr-meta">
+          <span className="mono dim hide-sm">
+            Busan <Clock />
           </span>
-          <span className="dot" />
-          {on === false ? "Cursors off" : `${live} live`}
-          <span className="sr-only">, live cursors</span>
-        </button>
-        <button className="menu-btn" aria-label="Menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          {open ? <X size={20} /> : <Menu size={20} />}
-        </button>
+          <button type="button" className="live-pill" aria-pressed={on !== false} title={on === false ? "Show live cursors" : "Hide live cursors"} onClick={toggle}>
+            <span className="faces" aria-hidden>
+              {FACES.map(([l, c]) => (
+                <b key={c} style={{ background: c }}>{l}</b>
+              ))}
+            </span>
+            <span className="dot" />
+            {on === false ? "Cursors off" : `${live} live`}
+            <span className="sr-only">, live cursors</span>
+          </button>
+          <button className="menu-btn" aria-label="Menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+            {open ? <X size={20} /> : <Menu size={20} />}
+          </button>
+        </div>
+      </header>
+      <div className={open ? "menu open" : "menu"} inert={!open} data-lenis-prevent>
+        <nav className="disp" aria-label="Menu">{links}</nav>
+        <div className="menu-foot">
+          <a href={`mailto:${EMAIL}`}>{EMAIL}</a>
+          <p>
+            {Object.entries(LINKS).map(([name, href]) => (
+              <a key={name} href={href} target="_blank" rel="noreferrer">{name}</a>
+            ))}
+          </p>
+        </div>
       </div>
-    </header>
-    {on && <Cursors />}
-    <You />
+      {on && <Cursors />}
+      <You />
     </>
   );
 }
 
-// Types itself out once. The full text is always in the DOM (sr-only + a hidden
-// ghost that reserves the height), so nothing jumps and nothing is lost without JS.
+// Types itself out once it is on screen, then the frame goes away. The full text
+// is always in the DOM (sr-only + a hidden ghost that reserves the height), so
+// nothing jumps and nothing is lost without JS.
 export function Typer({ text }: { text: string }) {
+  const ref = useRef<HTMLDivElement>(null);
   const [n, setN] = useState(text.length);
   useEffect(() => {
     if (reduced()) return;
     setN(0);
     let i = 0, id = 0;
-    const start = setTimeout(() => {
-      id = window.setInterval(() => {
-        setN(++i);
-        if (i >= text.length) clearInterval(id);
-      }, 26);
-    }, 900);
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        io.disconnect();
+        id = window.setTimeout(() => {
+          id = window.setInterval(() => {
+            setN(++i);
+            if (i >= text.length) clearInterval(id);
+          }, 26);
+        }, 700);
+      },
+      { threshold: 0.4 },
+    );
+    io.observe(ref.current!);
     return () => {
-      clearTimeout(start);
-      clearInterval(id);
+      io.disconnect();
+      clearInterval(id); // timeouts and intervals share ids
     };
   }, [text]);
   return (
-    <div className="typer">
+    <div ref={ref} className={n < text.length ? "typer" : "typer done"}>
       <span className="typer-tag" aria-hidden>typing</span>
       <p>
         <span className="sr-only">{text}</span>
@@ -110,6 +171,56 @@ export function Typer({ text }: { text: string }) {
         </span>
       </p>
     </div>
+  );
+}
+
+// What WIN TRANS does, in small: one sentence in, one translation per language out.
+const HEARD = "오늘도 와 주셔서 감사합니다.";
+const READ = [["English", "Thank you for coming today."], ["Tiếng Việt", "Cảm ơn bạn đã đến hôm nay."], ["中文", "感谢您今天的到来。"], ["မြန်မာ", "ဒီနေ့ လာပေးတဲ့အတွက် ကျေးဇူးတင်ပါတယ်။"]];
+const STAGES = ["Speak", "Translate", "Read"];
+
+export function Relay() {
+  const ref = useRef<HTMLElement>(null);
+  const [step, setStep] = useState(2); // the finished picture, until it can play
+  useEffect(() => {
+    if (reduced()) return;
+    let id = 0;
+    const io = new IntersectionObserver(([e]) => {
+      clearInterval(id);
+      if (!e.isIntersecting) return;
+      setStep(0);
+      id = window.setInterval(() => setStep((s) => (s + 1) % 4), 1900); // 3 = hold the last one
+    }, { threshold: 0.4 });
+    io.observe(ref.current!);
+    return () => {
+      io.disconnect();
+      clearInterval(id);
+    };
+  }, []);
+  const s = Math.min(step, 2);
+  return (
+    <figure ref={ref} className="relay reveal" data-step={s}>
+      <ol className="relay-chips mono" aria-hidden>
+        {STAGES.map((t, i) => (
+          <li key={t} className={i === s ? "on" : ""}>{t}</li>
+        ))}
+      </ol>
+      <p className="relay-in" lang="ko">{HEARD}</p>
+      <div className="relay-wave" aria-hidden>
+        {Array.from({ length: 28 }, (_, i) => (
+          <i key={i} style={{ "--i": i, "--h": `${30 + ((i * 37) % 70)}%` } as React.CSSProperties} />
+        ))}
+      </div>
+      <ul className="relay-out">
+        {READ.map(([lang, t], i) => (
+          <li key={lang} style={{ "--i": i } as React.CSSProperties}>
+            <span className="mono">{lang}</span>
+            {t}
+          </li>
+        ))}
+      </ul>
+      <figcaption className="mono">How WIN TRANS works</figcaption>
+    </figure>
   );
 }
 
@@ -151,7 +262,7 @@ export function Marquee({ items }: { items: string[] }) {
   useEffect(() => {
     let raf = 0, y = scrollY, t = 0, rate = 1;
     const step = (now: number) => {
-      const slide = ref.current!.getAnimations()[0]; // none with reduced motion
+      const slide = ref.current?.getAnimations()[0]; // none with reduced motion, or after leaving the page
       if (!slide) return void (raf = 0);
       const dt = Math.max(1, Math.min(50, now - t));
       rate += (1 + Math.min(14, (Math.abs(scrollY - y) / dt) * 6) - rate) * (1 - Math.exp(-dt / 220));
@@ -214,6 +325,16 @@ export function WorkRail({ head, children }: { head: React.ReactNode; children: 
       return () => tr.removeEventListener("scroll", onTrack);
     }
     // The rail glides after the scroll position and leans into its own speed.
+    // Images are wiped open as their card comes in: from the right once pinned,
+    // and with the section on the way there.
+    const shots = [...tr.querySelectorAll<HTMLElement>(".card-img")];
+    const wipe = () => {
+      const up = (innerHeight - o.getBoundingClientRect().top) / innerHeight;
+      for (const el of shots) {
+        const p = Math.min((innerWidth - el.getBoundingClientRect().left) / (innerWidth * 0.3), (up - 0.35) * 2);
+        el.style.setProperty("--in", String(Math.max(0, Math.min(1, p))));
+      }
+    };
     let x = -1, last = 0;
     const update = (now: number) => {
       const goal = Math.min(dist, Math.max(0, -o.getBoundingClientRect().top));
@@ -225,6 +346,7 @@ export function WorkRail({ head, children }: { head: React.ReactNode; children: 
       const lean = done ? 0 : Math.max(-5, Math.min(5, (goal - x) * 0.02));
       tr.style.transform = `translate3d(${-x}px,0,0) skewX(${-lean}deg)`;
       setBar(dist ? x / dist : 0);
+      wipe();
       raf = done ? 0 : requestAnimationFrame(update);
     };
     const measure = () => {
@@ -249,6 +371,7 @@ export function WorkRail({ head, children }: { head: React.ReactNode; children: 
       cancelAnimationFrame(raf);
       o.style.height = "";
       tr.style.transform = "";
+      shots.forEach((el) => el.style.removeProperty("--in"));
     };
   }, [pin]);
 
@@ -275,14 +398,18 @@ export function WorkRail({ head, children }: { head: React.ReactNode; children: 
 // alias string it mails you after the first submit if scrapers become a problem
 const FORM_ENDPOINT = "https://formsubmit.co/ajax/moseskmcmmms@gmail.com";
 
+const NEEDS = ["Website", "Booking system", "Live captions", "Voting or events", "Document automation", "Other"];
+const BUDGETS = ["$100–$500", "$500–$1k", "$1k–$5k", "$5k+", "Not sure yet"];
+
 export function ContactForm() {
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const form = e.currentTarget;
+    const form = e.currentTarget, body = new FormData(form);
+    body.set("need", body.getAll("need").join(", ") || "-"); // one line in the email
     setStatus("sending");
     try {
-      const res = await fetch(FORM_ENDPOINT, { method: "POST", headers: { Accept: "application/json" }, body: new FormData(form) });
+      const res = await fetch(FORM_ENDPOINT, { method: "POST", headers: { Accept: "application/json" }, body });
       if (!res.ok) throw new Error(String(res.status));
       form.reset();
       setStatus("sent");
@@ -290,32 +417,107 @@ export function ContactForm() {
       setStatus("error");
     }
   };
+  const pills = (type: "checkbox" | "radio", name: string, options: string[]) => (
+    <div className="pills">
+      {options.map((o) => (
+        <label key={o}>
+          <input type={type} name={name} value={o} />
+          <span>{o}</span>
+        </label>
+      ))}
+    </div>
+  );
   return (
-    <form className="form reveal" onSubmit={onSubmit}>
+    <form className="form" onSubmit={onSubmit}>
       <input type="hidden" name="_subject" value="Portfolio contact form" />
-      <label>
-        <span className="mono">your name</span>
-        <input name="name" required autoComplete="name" placeholder="Jane Doe" />
-      </label>
-      <label>
-        <span className="mono">your email</span>
-        <input type="email" name="email" required autoComplete="email" placeholder="jane@company.com" />
-      </label>
-      <label>
-        <span className="mono">message</span>
-        <textarea name="message" required placeholder="Hi Moses, I'd like to talk about..." />
-      </label>
-      <div className="btns" style={{ marginTop: 4 }}>
-        <button type="submit" className="btn btn-acc" disabled={status === "sending"}>
-          {status === "sending" ? "Sending..." : "Send message"} <i>→</i>
-        </button>
+      <div className="form-two">
+        <label className="field">
+          <span className="mono">your name</span>
+          <input name="name" required autoComplete="name" />
+        </label>
+        <label className="field">
+          <span className="mono">your email</span>
+          <input type="email" name="email" required autoComplete="email" />
+        </label>
       </div>
-      {status === "sent" && <p className="form-msg acc">Thanks! Your message is on its way.</p>}
-      {status === "error" && (
-        <p className="form-msg" style={{ color: "var(--coral)" }}>
-          Something went wrong. Please email me directly at moseskmcmmms@gmail.com.
-        </p>
-      )}
+      <fieldset>
+        <legend className="mono">services needed (select all that apply)</legend>
+        {pills("checkbox", "need", NEEDS)}
+      </fieldset>
+      <fieldset>
+        <legend className="mono">budget (USD)</legend>
+        {pills("radio", "budget", BUDGETS)}
+      </fieldset>
+      <label className="field">
+        <span className="mono">project details: users, goals and current problems</span>
+        <textarea name="message" required rows={5} data-lenis-prevent />
+      </label>
+      <button type="submit" className="btn btn-acc" disabled={status === "sending"}>
+        {status === "sending" ? "Sending..." : "Send message"} <i>→</i>
+      </button>
+      <p className="form-msg" role="status">
+        {status === "sent" && <span className="acc">Thank you. Your message has been sent.</span>}
+        {status === "error" && <span style={{ color: "var(--coral)" }}>Your message could not be sent. Please email me at {EMAIL}.</span>}
+      </p>
     </form>
+  );
+}
+
+export function Copy({ text }: { text: string }) {
+  const [label, setLabel] = useState("Copy address");
+  const copy = () =>
+    navigator.clipboard.writeText(text).then(
+      () => {
+        setLabel("Copied");
+        setTimeout(() => setLabel("Copy address"), 1800);
+      },
+      () => setLabel("Select it above"), // clipboard blocked
+    );
+  return (
+    <button type="button" className="tag copy" onClick={copy} aria-live="polite">
+      {label}
+    </button>
+  );
+}
+
+type Item = { slug: string; name: string; image: string | null; kind?: string; meta: string; text: string };
+
+// The filter lives in ?type= so a filtered list can be shared.
+export function WorkGrid({ items, kinds }: { items: Item[]; kinds: string[] }) {
+  const [kind, setKind] = useState("");
+  useEffect(() => {
+    const t = new URLSearchParams(location.search).get("type");
+    if (t && kinds.includes(t)) setKind(t);
+  }, [kinds]);
+  const choose = (k: string) => {
+    setKind(k);
+    history.replaceState(history.state, "", k ? `?type=${encodeURIComponent(k)}` : location.pathname);
+  };
+  const shown = items.filter((p) => !kind || p.kind === kind);
+  return (
+    <>
+      <div className="chips enter" role="group" aria-label="Filter by type">
+        {["", ...kinds].map((k) => (
+          <button key={k} type="button" aria-pressed={kind === k} onClick={() => choose(k)}>
+            {k || "All"} <small>{k ? items.filter((p) => p.kind === k).length : items.length}</small>
+          </button>
+        ))}
+      </div>
+      <ul className="grid2" key={kind}>
+        {shown.map((p) => (
+          <li key={p.slug}>
+            <Go href={`/work/${p.slug}`} data-cursor="Open case">
+              <div className="card-img">{p.image ? <img src={p.image} alt="" /> : <div className="card-ph disp">{p.name}</div>}</div>
+              <div className="card-meta">
+                <span className="num mono">{String(items.indexOf(p) + 1).padStart(2, "0")}</span>
+                <h2 className="disp">{p.name}</h2>
+                <span className="badge mono">{p.meta}</span>
+              </div>
+              <p>{p.text}</p>
+            </Go>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

@@ -1,4 +1,5 @@
 import postgres from "postgres";
+import { cache } from "react";
 import { SEED, type Project, type ProjectInput } from "./projects.ts";
 
 // ponytail: raw SQL on one table, no ORM - add Prisma when there's a second table worth modelling
@@ -48,11 +49,12 @@ function db() {
 
 const COLUMNS = ["title", "description", "image", "tags", "demoUrl", "githubUrl", "private"] as const;
 
-export async function listProjects(): Promise<Project[]> {
+// cache: the layout and the page both ask for it in the same render
+export const listProjects = cache(async (): Promise<Project[]> => {
   if (!sql) return SEED.map((p, i) => ({ ...p, id: i + 1 }));
   const q = await db();
   return q<Project[]>`select ${q(["id", ...COLUMNS])} from projects order by position, id`;
-}
+});
 
 // New projects go on top - the list is newest first.
 export async function createProject(input: ProjectInput): Promise<Project> {

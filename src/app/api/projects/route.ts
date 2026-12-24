@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   const parsed = parseProject(await req.json().catch(() => null));
   if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
   const project = await createProject(parsed.value);
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return Response.json(project, { status: 201 });
 }
 
@@ -28,6 +28,6 @@ export async function PATCH(req: Request) {
     return Response.json({ error: "order must be a list of project ids" }, { status: 400 });
   }
   await reorderProjects(order);
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return Response.json({ ok: true });
 }

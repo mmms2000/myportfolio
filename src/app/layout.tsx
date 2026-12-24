@@ -10,13 +10,13 @@ const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--f-mono" });
 const kr = Black_Han_Sans({ weight: "400", preload: false, variable: "--f-kr" });
 
 export const metadata: Metadata = {
-  title: "Moses Myat Min Shwe: full-stack developer in Busan",
-  description: "Full-stack developer portfolio of Moses Myat Min Shwe",
+  title: { default: "Moses Myat Min Shwe: full-stack developer in Busan", template: "%s · Moses Myat Min Shwe" },
+  description: "Full-stack developer building multilingual web platforms: live interpretation, visa documents, bookings and community websites.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${body.variable} ${mono.variable} ${kr.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${display.variable} ${body.variable} ${mono.variable} ${kr.variable}`}>
       <body>
         {children}
         <Analytics />

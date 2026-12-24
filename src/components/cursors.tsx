@@ -14,7 +14,7 @@ export const CURSORS = [
   ["Copilot", "var(--pink)"],
 ];
 
-type Act = "select" | "circle" | "under" | "check" | "note";
+type Act = "select" | "circle" | "under" | "check" | "arrow" | "note";
 
 // A comment and the point it is about, as fractions of the target's box.
 type Note = [text: string, x: number, y: number];
@@ -26,7 +26,7 @@ const SHOTS: Record<string, Note[]> = {
   bmfweb: [["warm welcome", 0.53, 0.34], ["Sundays, 11:30 ✓", 0.23, 0.73]],
   marvelroulette: [["100 marbles, ready to roll", 0.48, 0.37], ["so many tracks", 0.2, 0.45]],
   winarena: [["students only, got it", 0.61, 0.46], ["4 languages ✓", 0.7, 0.07]],
-  wintrans: [["just a 6-digit code", 0.61, 0.43], ["or scan the QR", 0.56, 0.58]],
+  wintrans: [["five ways to talk", 0.21, 0.33], ["join by QR or code ✓", 0.76, 0.53]],
   winkorea: [["strong headline", 0.43, 0.53], ["free consult, easy to find", 0.14, 0.78]],
   winkoreavisa: [["one big Start button", 0.55, 0.82], ["photo in, paperwork out", 0.35, 0.63]],
   nbridge: [["nice study room", 0.45, 0.4], ["open till 10pm ✓", 0.27, 0.8]],
@@ -40,30 +40,52 @@ const SHOTS: Record<string, Note[]> = {
 // section gets its own behaviour as you scroll. Moving things (marquee) and
 // form fields are left out on purpose.
 const SPOTS: { sel: string; acts: Act[]; notes?: Note[]; only?: RegExp }[] = [
-  // hero
+  // index
   { sel: ".hero-photo img", acts: ["note"], notes: [["hi Moses!", 0.5, 0.68], ["nice glasses", 0.6, 0.34]] },
   { sel: ".hero-lines .sel", acts: ["select", "under"] },
-  { sel: ".typer .ghost", acts: ["under"] },
   { sel: ".hero .btn", acts: ["circle"] },
   { sel: ".hero .btn:first-child", acts: ["note"], notes: [["start here", 0.6, 0.7]] },
-  // about
-  { sel: ".statement > span:not(.acc), .statement .acc > span", acts: ["circle", "select", "under"], only: /full-stack|whole|product|API|database|launch|bugs|fixes/ },
-  { sel: ".codecard .s:nth-of-type(11)", acts: ["note"], notes: [["ship it", 1, 0.6]] },
+  { sel: ".statement > span:not(.acc), .statement .acc > span", acts: ["circle", "select", "under"], only: /multilingual|interface|server|database|improving|launch/ },
+  { sel: ".relay-in", acts: ["note"], notes: [["한국어 in", 0.6, 0.9]] },
+  { sel: ".relay-out", acts: ["note"], notes: [["everyone gets their own", 0.55, 0.9]] },
   { sel: ".stats strong", acts: ["check", "select"] },
-  // work
-  { sel: "#work .h2 .acc", acts: ["select", "under"] },
-  { sel: ".card-img", acts: ["note"] }, // see SHOTS,
+  { sel: ".h2 .acc", acts: ["select", "under", "circle"] },
+  { sel: ".card-img", acts: ["note"] }, // see SHOTS
   { sel: ".card h3", acts: ["select", "under"] },
-  // stack
-  { sel: "#stack .h2 .acc", acts: ["circle", "select"] },
+  { sel: ".habits h3", acts: ["under", "check"] },
+  { sel: ".habits .tag, .rules .tag", acts: ["circle", "arrow"] },
   { sel: ".row h3", acts: ["select", "check"] },
   { sel: ".row-desc", acts: ["under"] },
   { sel: ".row[open] .tags li", acts: ["circle"] },
+  { sel: ".tl time", acts: ["circle"] },
+  { sel: ".tl h3", acts: ["under", "select"] },
+  { sel: ".receipts p", acts: ["under", "check"] },
+  { sel: ".round", acts: ["arrow"] },
+  // page titles
+  { sel: ".title .ln > span", acts: ["select", "under"] },
+  { sel: ".title sup", acts: ["circle"] },
+  // work
+  { sel: ".chips button", acts: ["circle", "arrow"] },
+  { sel: ".grid2 h2", acts: ["select", "under"] },
+  // one project
+  { sel: ".case-title .word", acts: ["under", "select"] },
+  { sel: ".case-links a", acts: ["arrow", "circle"] },
+  { sel: ".case-facts dd", acts: ["under"] },
+  { sel: ".cover img", acts: ["note"] }, // see SHOTS
+  { sel: ".steps h3", acts: ["check", "under"] },
+  { sel: ".log time", acts: ["circle"] },
+  { sel: ".next strong", acts: ["select", "circle"] },
+  // about
+  { sel: ".portrait img", acts: ["note"], notes: [["that's him", 0.55, 0.7], ["nice glasses", 0.6, 0.34]] },
+  { sel: ".mini dd", acts: ["check", "circle"] },
+  { sel: ".rules h3", acts: ["under", "select"] },
+  { sel: ".toolbox h3", acts: ["under", "check"] },
   // contact
-  { sel: "#contact .h2 .acc", acts: ["select", "circle"] },
-  { sel: ".contact-list a", acts: ["under", "check"] },
-  { sel: '.contact-list a[href^="mailto"]', acts: ["note"], notes: [["say hi here", 0.9, 0.7]] },
-  { sel: ".form .btn", acts: ["circle"] },
+  { sel: ".form .btn", acts: ["arrow"] },
+  { sel: ".box-mail", acts: ["under"] },
+  { sel: ".copy", acts: ["arrow", "note"], notes: [["one click, copied", 0.8, 0.7]] },
+  { sel: ".now-time", acts: ["circle", "note"], notes: [["Korea time", 0.3, 0.8]] },
+  { sel: ".faq summary", acts: ["under"] },
   // footer
   { sel: ".ftr .logo", acts: ["circle"] },
   { sel: ".ftr-cols a:not(.logo)", acts: ["under"] },
@@ -81,7 +103,7 @@ const ease = (p: number) => (p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2);
 // A selection box wraps the painted text exactly, so it takes the words' height too.
 function rectOf(el: Element, act: Act): Rect {
   const r = el.getBoundingClientRect();
-  if (act !== "select" && !el.matches("h3, strong, .row-desc, .ftr-big, .logo")) return { x: r.left, y: r.top, w: r.width, h: r.height };
+  if (act !== "select" && !el.matches("h2, h3, p, dd, strong, .row-desc, .ftr-big, .logo, .faq summary")) return { x: r.left, y: r.top, w: r.width, h: r.height };
   const range = document.createRange();
   range.selectNodeContents(el);
   const t = range.getBoundingClientRect();
@@ -95,11 +117,12 @@ function fits(r: Rect, act: Act, px = 0, py = 0) {
     const x = r.x + px * r.w, y = r.y + py * r.h;
     return x > 12 && x < W - 12 && y > 80 && y < H - 80;
   }
-  return r.x >= PAD && r.x + r.w + (act === "check" ? 42 : PAD) <= W && r.y >= 76 && r.y + r.h + 10 <= H;
+  const right = act === "check" ? 42 : act === "arrow" ? 92 : PAD, below = act === "arrow" ? 64 : 10;
+  return r.x >= PAD && r.x + r.w + right <= W && r.y >= 76 && r.y + r.h + below <= H;
 }
 
 const notesOf = (el: Element, notes?: Note[]) =>
-  notes ?? SHOTS[el.querySelector("img")?.getAttribute("src")?.match(/([^/]+)\.\w+$/)?.[1] ?? ""] ?? [];
+  notes ?? SHOTS[(el.matches("img") ? el : el.querySelector("img"))?.getAttribute("src")?.match(/([^/]+)\.\w+$/)?.[1] ?? ""] ?? [];
 // Side by side counts too: circles reach past the thing they go round.
 const overlap = (a: Rect, b: Rect) => a.x < b.x + b.w + 24 && b.x < a.x + a.w + 24 && a.y < b.y + b.h && b.y < a.y + a.h;
 // Would a name tag parked here sit on something people read?
@@ -110,6 +133,7 @@ const covers = (x: number, y: number) =>
 function stroke(act: Act, { w, h }: Rect) {
   if (act === "under") return `M-2 ${h + 4}Q${w * 0.45} ${h - 1} ${w + 4} ${h + 3}`;
   if (act === "check") return `M${w + 10} ${h * 0.5}l8 10l17 -25`;
+  if (act === "arrow") return `M${w + 84} ${h + 52}Q${w + 70} ${h / 2 + 6} ${w + 12} ${h / 2}m13 -10l-13 10l14 9`; // from outside, head last
   const pts = Array.from({ length: 45 }, (_, i) => {
     const a = -2.1 + (i / 44) * (Math.PI * 2 + 0.4), k = 1 + (i / 44) * 0.06;
     return `${w / 2 + Math.cos(a) * (w / 2 + 12) * k} ${h / 2 + Math.sin(a) * (h / 2 + 8) * k}`;
@@ -247,6 +271,14 @@ function run(root: HTMLElement) {
     vel += (((scrollY - sy) / dt) * 16.7 - vel) * (1 - Math.exp(-dt / 140));
     last = now;
     sy = scrollY;
+    // Changing page: every mark fades at once, the pointers themselves carry on.
+    const leaving = document.documentElement.dataset.curtain === "in";
+    for (const s of on) {
+      if (!s.el || (s.el.isConnected && !leaving)) continue;
+      drop(s);
+      status(s, "");
+      if (s.phase === "go" || s.phase === "act") Object.assign(s, { phase: "rest", rx: s.x, ry: s.y, t0: now, until: now + rand(200, 700) });
+    }
     on.forEach((s) => (s.r = s.el && rectOf(s.el, s.act)));
 
     for (const s of on) {
@@ -256,7 +288,7 @@ function run(root: HTMLElement) {
         status(s, "");
         Object.assign(s, { phase: "rest", rx: s.x, ry: s.y, t0: now, until: now + rand(0, 200) });
       } else if (!busy && s.el && now > s.markUntil) drop(s);
-      if (s.phase === "rest" && now > s.until) pick(s, on, now);
+      if (s.phase === "rest" && now > s.until && !leaving) pick(s, on, now);
 
       const p = clamp((now - s.t0) / s.dur, 0, 1), e = ease(p);
       if (s.phase === "rest") {
@@ -291,11 +323,11 @@ function run(root: HTMLElement) {
         }
       }
 
-      // Scrolling drags every pointer that is not busy on a mark, each at its own
-      // depth, and lets it swing back.
+      // Pointers belong to the screen, not the page: scrolling only nudges the ones
+      // that are not busy on a mark, and lets them swing back.
       s.free += ((s.phase === "act" ? 0 : s.phase === "go" ? 1 - e : 1) - s.free) * 0.2;
       const x = clamp(s.x + Math.sin(sy / 160 + s.depth * 5) * Math.min(1, Math.abs(vel) / 12) * 34 * s.free, 4, W - 20);
-      const y = clamp(s.y - clamp(vel * s.depth * 2, -130, 130) * s.free, 70, innerHeight - 40);
+      const y = clamp(s.y - clamp(vel * s.depth, -36, 36) * s.free, 70, innerHeight - 40);
       s.tilt += (clamp((x - s.dx) * 0.7 + (y - s.dy) * 0.5, -16, 16) - s.tilt) * 0.15;
       s.dx = x;
       s.dy = y;
@@ -371,7 +403,8 @@ export function You() {
     const onMove = (e: PointerEvent) => {
       mx = e.clientX;
       my = e.clientY;
-      el.textContent = (e.target as Element).closest?.("a, button, summary") ? "Click" : "You";
+      const hit = (e.target as Element).closest?.<HTMLElement>("a, button, summary, .pills label");
+      el.textContent = hit ? (hit.dataset.cursor ?? "Click") : "You";
     };
     const loop = () => {
       x += (mx - x) * 0.2;

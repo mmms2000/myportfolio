@@ -46,7 +46,7 @@ export const SEED: ProjectInput[] = [
   {
     title: "WIN ARENA — 학생 전용 SNS 챌린지 투표",
     description:
-      "A one-person-one-ballot voting system for a 12-team video contest: students pick exactly 3 teams on mobile while admins upload rosters from Excel, manage team videos and watch live turnout. Concurrent submits are guarded so only one ballot ever lands.",
+      "A one-person-one-ballot voting system for team video contests: students pick their favorite teams on mobile while admins upload rosters from Excel, manage team videos and watch live turnout. Concurrent submits are guarded so only one ballot ever lands.",
     image: "/projects/winarena.jpg",
     tags: ["Next.js", "TypeScript", "Tailwind CSS", "Prisma", "PostgreSQL", "JWT (jose)", "Vercel"],
     demoUrl: "https://winkoreaarena.vercel.app",
@@ -56,7 +56,7 @@ export const SEED: ProjectInput[] = [
   {
     title: "WIN TRANS — 실시간 다국어 자막 플랫폼",
     description:
-      "One speaker talks in Korean; 200–400 listeners read live subtitles in the language they choose. Streams 16kHz PCM to Google Speech-to-Text over WebSocket, translates once per language rather than per listener, and syncs PDF slides alongside the captions.",
+      "One speaker talks in Korean; listeners read live subtitles in the language they choose. Streams 16kHz PCM to Google Speech-to-Text over WebSocket, translates once per language rather than per listener, and syncs PDF slides alongside the captions.",
     image: "/projects/wintrans.jpg",
     tags: ["Next.js", "TypeScript", "Node.js", "WebSocket", "Google STT", "Cloud Translation", "PDF.js"],
     demoUrl: "https://win-trans.vercel.app",
@@ -126,7 +126,7 @@ export const SEED: ProjectInput[] = [
   {
     title: "My Portfolio Website",
     description:
-      "This site: a full-stack Next.js portfolio with a Postgres-backed project list and a password-protected /admin to add, edit, delete and reorder projects. Scroll-driven 3D sections and an interactive canvas starfield up front.",
+      "This site: a full-stack Next.js portfolio with a Postgres-backed project list and a password-protected /admin to add, edit, delete and reorder projects. AI agents move around the page and comment on it while you read.",
     image: "/projects/project3.jpg",
     tags: ["Next.js", "TypeScript", "PostgreSQL", "Tailwind CSS", "REST API", "Vercel"],
     demoUrl: "https://mosesmyatminshwe-woad.vercel.app/",

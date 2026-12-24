@@ -17,7 +17,7 @@ export async function PUT(req: Request, { params }: Ctx) {
   if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
   const project = await updateProject(id, parsed.value);
   if (!project) return notFound();
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return Response.json(project);
 }
 
@@ -26,6 +26,6 @@ export async function DELETE(_req: Request, { params }: Ctx) {
   if (denied) return denied;
   const id = Number((await params).id);
   if (!Number.isInteger(id) || !(await deleteProject(id))) return notFound();
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return new Response(null, { status: 204 });
 }

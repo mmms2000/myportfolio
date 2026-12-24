@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseProject } from "./projects.ts";
+import { CASES, KINDS, caseOf, isLive, slugOf } from "./cases.ts";
+import { SEED, parseProject } from "./projects.ts";
 
 process.env.ADMIN_PASSWORD = "correct horse battery staple";
 const { checkPassword, makeToken, verifyToken } = await import("./auth.ts");
@@ -40,4 +41,16 @@ test("session tokens", () => {
   const [exp, sig] = token.split(".");
   assert.ok(!verifyToken(`${Number(exp) + 1}.${sig}`, now), "tampered expiry");
   assert.ok(!verifyToken(undefined, now));
+});
+
+test("every seeded project has its own detail page", () => {
+  assert.ok(SEED.every((p) => caseOf(p)), "a seeded project has no case");
+  assert.equal(new Set(Object.values(CASES).map((c) => c.slug)).size, Object.keys(CASES).length, "duplicate slug");
+  for (const c of Object.values(CASES)) {
+    assert.ok(KINDS.includes(c.kind));
+    assert.deepEqual(c.log.map(([d]) => d), c.log.map(([d]) => d).sort(), `${c.slug}: log out of order`);
+    assert.equal(c.log[0][0], c.start, `${c.slug}: log must begin at the first commit`);
+  }
+  assert.equal(slugOf({ id: 40, image: null }), "40");
+  assert.equal(isLive({ demoUrl: "https://github.com/a/b" }), false);
 });
