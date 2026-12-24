@@ -2,6 +2,7 @@
 
 import { Menu, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { CURSORS, Cursors, You } from "./cursors";
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -25,11 +26,22 @@ const NAV = [
   ["04", "Stack", "#stack"],
   ["05", "Contact", "#contact"],
 ];
-const FACES: [string, string][] = [["R", "var(--sky)"], ["N", "var(--bone)"], ["P", "var(--mint)"], ["S", "var(--amber)"]];
+const FACES = CURSORS.slice(0, 4).map(([name, color]) => [name[0], color]);
 
 export function Header({ live }: { live: number }) {
   const [open, setOpen] = useState(false);
+  // null until mounted; then the visitor's last choice, else off for reduced motion
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    const saved = localStorage.getItem("cursors");
+    setOn(saved ? saved === "on" : !reduced());
+  }, []);
+  const toggle = () => {
+    localStorage.setItem("cursors", on ? "off" : "on");
+    setOn(!on);
+  };
   return (
+    <>
     <header className="hdr">
       <a href="#top" className="logo">
         <span className="logo-mark">M</span>moses<i>.</i>
@@ -46,99 +58,23 @@ export function Header({ live }: { live: number }) {
         <span className="mono dim hide-sm">
           Busan <Clock />
         </span>
-        <span className="live-pill" title={`${live} projects live on the web`}>
+        <button type="button" className="live-pill" aria-pressed={on !== false} title={on === false ? "Show live cursors" : "Hide live cursors"} onClick={toggle}>
           <span className="faces" aria-hidden>
             {FACES.map(([l, c]) => (
-              <b key={l} style={{ background: c }}>{l}</b>
+              <b key={c} style={{ background: c }}>{l}</b>
             ))}
           </span>
           <span className="dot" />
-          {live} live
-        </span>
+          {on === false ? "Cursors off" : `${live} live`}
+          <span className="sr-only">, live cursors</span>
+        </button>
         <button className="menu-btn" aria-label="Menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           {open ? <X size={20} /> : <Menu size={20} />}
         </button>
       </div>
     </header>
-  );
-}
-
-// "Collaborators" are the stack itself. Positions are fractions of the viewport.
-const CURSORS = [
-  { name: "React", color: "var(--sky)", x: 0.1, y: 0.2, msgs: ["props down, events up"] },
-  { name: "Next.js", color: "var(--bone)", x: 0.24, y: 0.5 },
-  { name: "Postgres", color: "var(--mint)", x: 0.8, y: 0.28, msgs: ["add an index?", "query 4ms ✓"] },
-  { name: "Spring", color: "var(--amber)", x: 0.86, y: 0.62 },
-  { name: "TypeScript", color: "var(--violet)", x: 0.56, y: 0.16 },
-  { name: "Vercel", color: "var(--coral)", x: 0.66, y: 0.72, msgs: ["deployed ✓", "preview ready"] },
-  { name: "Supabase", color: "var(--pink)", x: 0.36, y: 0.8 },
-];
-
-export function Cursors() {
-  const refs = useRef<(HTMLDivElement | null)[]>([]);
-  const you = useRef<HTMLDivElement>(null);
-  const [tick, setTick] = useState(0);
-
-  useEffect(() => {
-    if (reduced()) return;
-    const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
-    let mx = -200, my = -200, yx = -200, yy = -200;
-    const onMove = (e: PointerEvent) => {
-      mx = e.clientX;
-      my = e.clientY;
-    };
-    if (fine) addEventListener("pointermove", onMove, { passive: true });
-    let raf = 0;
-    // ponytail: summed sines, not noise - deterministic, no state, good enough to look alive
-    const loop = (ms: number) => {
-      const s = ms / 1000, w = innerWidth, h = innerHeight;
-      refs.current.forEach((el, i) => {
-        if (!el) return;
-        const dx = Math.sin(s * (0.21 + i * 0.03) + i * 1.7) * 0.07 + Math.sin(s * (0.53 + i * 0.04) + i) * 0.02;
-        const dy = Math.cos(s * (0.17 + i * 0.025) + i * 2.3) * 0.07 + Math.sin(s * (0.47 + i * 0.03) + i * 0.5) * 0.02;
-        el.style.transform = `translate3d(${dx * w}px,${dy * h}px,0)`;
-      });
-      if (fine && you.current) {
-        yx += (mx - yx) * 0.2;
-        yy += (my - yy) * 0.2;
-        you.current.style.transform = `translate3d(${yx + 14}px,${yy + 18}px,0)`;
-      }
-      raf = requestAnimationFrame(loop);
-    };
-    raf = requestAnimationFrame(loop);
-    const id = setInterval(() => setTick((n) => n + 1), 3400);
-    return () => {
-      cancelAnimationFrame(raf);
-      clearInterval(id);
-      removeEventListener("pointermove", onMove);
-    };
-  }, []);
-
-  return (
-    <>
-      <div className="cursors" aria-hidden>
-        {CURSORS.map((c, i) => (
-          <div
-            key={c.name}
-            ref={(el) => {
-              refs.current[i] = el;
-            }}
-            className="cur"
-            style={{ left: `${c.x * 100}%`, top: `${c.y * 100}%` }}
-          >
-            <svg width="16" height="18" viewBox="0 0 16 18">
-              <path d="M1 1l13 6.5-5.6 1.6L5.6 16z" fill={c.color} stroke="#0b0c0a" strokeWidth="1.2" strokeLinejoin="round" />
-            </svg>
-            <span className="cur-tag" style={{ background: c.color }}>{c.name}</span>
-            {c.msgs && (tick + i) % 3 !== 0 && (
-              <span key={tick} className="cur-msg">{c.msgs[tick % c.msgs.length]}</span>
-            )}
-          </div>
-        ))}
-      </div>
-      <div ref={you} className="you" aria-hidden>
-        You
-      </div>
+    {on && <Cursors />}
+    <You />
     </>
   );
 }
@@ -209,6 +145,45 @@ export function Count({ to }: { to: number }) {
   return <span ref={ref}>{to}</span>;
 }
 
+// The ticker runs faster the faster you scroll, then coasts back.
+export function Marquee({ items }: { items: string[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let raf = 0, y = scrollY, t = 0, rate = 1;
+    const step = (now: number) => {
+      const slide = ref.current!.getAnimations()[0]; // none with reduced motion
+      if (!slide) return void (raf = 0);
+      const dt = Math.max(1, Math.min(50, now - t));
+      rate += (1 + Math.min(14, (Math.abs(scrollY - y) / dt) * 6) - rate) * (1 - Math.exp(-dt / 220));
+      y = scrollY;
+      t = now;
+      const idle = rate < 1.02;
+      slide.playbackRate = idle ? 1 : rate;
+      raf = idle ? 0 : requestAnimationFrame(step);
+    };
+    const onScroll = () => {
+      if (raf) return;
+      t = performance.now() - 16;
+      rate = Math.max(rate, 1.05);
+      raf = requestAnimationFrame(step);
+    };
+    addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+  return (
+    <div className="marquee disp" aria-label={items.join(", ")}>
+      <div ref={ref} className="marquee-track" aria-hidden>
+        {[...items, ...items].map((s, i) => (
+          <span key={i}>{s}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // Vertical scroll drives a horizontal rail while the section is pinned.
 // Only on wide, mouse-driven screens without reduced motion; everyone else
 // gets a native swipeable scroll-snap row.
@@ -238,18 +213,28 @@ export function WorkRail({ head, children }: { head: React.ReactNode; children: 
       onTrack();
       return () => tr.removeEventListener("scroll", onTrack);
     }
-    const update = () => {
-      const p = dist ? Math.min(1, Math.max(0, -o.getBoundingClientRect().top / dist)) : 0;
-      tr.style.transform = `translate3d(${-p * dist}px,0,0)`;
-      setBar(p);
+    // The rail glides after the scroll position and leans into its own speed.
+    let x = -1, last = 0;
+    const update = (now: number) => {
+      const goal = Math.min(dist, Math.max(0, -o.getBoundingClientRect().top));
+      const dt = Math.max(1, Math.min(50, now - last)), from = x < 0 ? goal : x;
+      last = now;
+      x = from + (goal - from) * (1 - Math.exp(-dt / 110));
+      const done = Math.abs(goal - x) < 0.3;
+      if (done) x = goal;
+      const lean = done ? 0 : Math.max(-5, Math.min(5, (goal - x) * 0.02));
+      tr.style.transform = `translate3d(${-x}px,0,0) skewX(${-lean}deg)`;
+      setBar(dist ? x / dist : 0);
+      raf = done ? 0 : requestAnimationFrame(update);
     };
     const measure = () => {
       dist = Math.max(0, tr.scrollWidth - tr.clientWidth);
       o.style.height = `calc(100vh + ${dist}px)`;
-      update();
+      onScroll();
     };
     const onScroll = () => {
-      cancelAnimationFrame(raf);
+      if (raf) return;
+      last = performance.now() - 16;
       raf = requestAnimationFrame(update);
     };
     const ro = new ResizeObserver(measure);

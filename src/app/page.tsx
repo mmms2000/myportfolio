@@ -1,4 +1,4 @@
-import { Clock, ContactForm, Count, Cursors, Header, Typer, WorkRail } from "@/components/live";
+import { Clock, ContactForm, Count, Header, Marquee, Typer, WorkRail } from "@/components/live";
 import { listProjects } from "@/lib/db.ts";
 
 const STACK = [
@@ -46,7 +46,6 @@ export default async function Home() {
   return (
     <div id="top" className="site min-h-screen overflow-x-clip">
       <Header live={live} />
-      <Cursors />
 
       <main>
         <section className="hero">
@@ -94,13 +93,7 @@ export default async function Home() {
           </div>
         </section>
 
-        <div className="marquee disp" aria-label={MARQUEE.join(", ")}>
-          <div className="marquee-track" aria-hidden>
-            {[...MARQUEE, ...MARQUEE].map((s, i) => (
-              <span key={i}>{s}</span>
-            ))}
-          </div>
-        </div>
+        <Marquee items={MARQUEE} />
 
         <section id="about" className="sec wrap">
           <p className="eyebrow mono">

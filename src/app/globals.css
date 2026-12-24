@@ -197,8 +197,20 @@
   font-family: var(--f-mono), monospace;
   font-size: 12px;
   white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+.live-pill:hover {
+  border-color: var(--line-2);
+}
+.live-pill[aria-pressed="false"] :is(.faces b, .dot) {
+  background: var(--dim);
+  animation: none;
 }
 @media (width < 480px) {
+  .live-pill {
+    padding: 9px 12px;
+  }
   .live-pill .faces {
     display: none !important;
   }
@@ -226,9 +238,9 @@
   border-radius: 50%;
   background: var(--acc);
   box-shadow: 0 0 0 0 var(--acc);
-  animation: ping 2s infinite;
+  animation: dot-ping 2s infinite;
 }
-@keyframes ping {
+@keyframes dot-ping {
   70% {
     box-shadow: 0 0 0 7px transparent;
   }
@@ -281,12 +293,28 @@
   pointer-events: none;
   overflow: hidden;
 }
-.cur {
+.cur,
+.cur-msg,
+.cur-box,
+.cur-ink {
   position: absolute;
+  left: 0;
+  top: 0;
   will-change: transform;
+}
+.cur {
+  z-index: 1; /* pointers above every mark */
 }
 .cur svg {
   display: block;
+  fill: var(--c);
+  stroke: var(--ink);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  transition: scale 0.15s;
+}
+.cur.press svg {
+  scale: 0.82;
 }
 .cur-tag {
   position: absolute;
@@ -294,29 +322,116 @@
   top: 14px;
   padding: 2px 7px;
   border-radius: 6px;
+  background: var(--c);
   font-family: var(--f-mono), monospace;
   font-size: 11.5px;
   font-weight: 700;
   white-space: nowrap;
   color: var(--ink);
 }
+.cur-msg,
+.cur-box,
+.cur-ink {
+  opacity: 0;
+  transition: opacity 0.25s;
+}
 .cur-msg {
-  position: absolute;
-  left: 12px;
-  top: 40px;
-  padding: 7px 11px;
-  border-radius: 4px 12px 12px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 6px;
+  border-radius: 4px 14px 14px 14px;
   background: var(--ink-3);
   border: 1px solid var(--line-2);
   color: var(--bone);
   font-size: 13px;
-  white-space: nowrap;
-  animation: pop 0.35s var(--out);
+  white-space: pre;
 }
-@keyframes pop {
-  from {
-    opacity: 0;
-    transform: scale(0.8) translateY(-4px);
+.cur-msg b {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--c);
+  color: var(--ink);
+  font-size: 11px;
+}
+.cur-msg.sent {
+  margin-top: -28px; /* the name tag is gone: close up to the point it is about */
+  transition: opacity 0.25s, margin 0.3s;
+}
+.cur-msg.sent .caret {
+  display: none;
+}
+.cur-box {
+  border: 1.5px solid var(--c);
+}
+.cur-box i {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -4px;
+  background: var(--bone);
+  border: 1.5px solid var(--c);
+}
+.cur-box i:nth-child(2),
+.cur-box i:nth-child(4) {
+  left: 100%;
+}
+.cur-box i:nth-child(3),
+.cur-box i:nth-child(4) {
+  top: 100%;
+}
+.cur-box span {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 7px);
+  translate: -50% 0;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--c);
+  color: var(--ink);
+  font-family: var(--f-mono), monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+/* text a cursor has selected; same order as CURSORS in cursors.tsx */
+::highlight(cur-0) {
+  background-color: color-mix(in srgb, var(--coral) 40%, transparent);
+}
+::highlight(cur-1) {
+  background-color: color-mix(in srgb, var(--bone) 40%, transparent);
+}
+::highlight(cur-2) {
+  background-color: color-mix(in srgb, var(--sky) 40%, transparent);
+}
+::highlight(cur-3) {
+  background-color: color-mix(in srgb, var(--mint) 40%, transparent);
+}
+::highlight(cur-4) {
+  background-color: color-mix(in srgb, var(--amber) 40%, transparent);
+}
+::highlight(cur-5) {
+  background-color: color-mix(in srgb, var(--violet) 40%, transparent);
+}
+::highlight(cur-6) {
+  background-color: color-mix(in srgb, var(--pink) 40%, transparent);
+}
+.cur-ink {
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (width < 700px) {
+  .cursors > :nth-child(n + 5) {
+    display: none;
   }
 }
 .you {
@@ -333,11 +448,6 @@
   font-size: 11.5px;
   font-weight: 700;
   transform: translate3d(-200px, -200px, 0);
-}
-@media (width < 900px), (prefers-reduced-motion: reduce) {
-  .cursors {
-    display: none;
-  }
 }
 @media not ((hover: hover) and (pointer: fine)) {
   .you {
@@ -660,16 +770,118 @@
 .h2 {
   font-size: clamp(52px, 6.6vw, 128px);
 }
+.h2 .acc {
+  display: inline-block; /* so the line can slide on its own */
+}
 @supports (animation-timeline: view()) {
   .reveal {
-    animation: fade-up linear both;
+    animation: rise-in linear both;
     animation-timeline: view();
-    animation-range: entry 0% cover 25%;
+    animation-range: entry 0% cover 28%;
+  }
+  /* Scroll scenes. They only use translate/scale/rotate/opacity, which stack on
+     top of the load-in animations (those use transform). */
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-name,
+    .hero-photo img,
+    .hero-lines .sel {
+      animation: hero-name linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 100svh;
+    }
+    .hero-photo img {
+      animation-name: hero-photo;
+      transform-origin: 50% 100%;
+    }
+    .hero-lines .sel {
+      --to: 2vw;
+      animation-name: slide-out;
+    }
+    .hero-lines .sel:nth-of-type(2) {
+      --to: 12vw;
+    }
+    .hero-lines .sel:nth-of-type(3) {
+      --to: 6vw;
+    }
+    .h2 .acc {
+      animation: slide-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry calc(100% + 34vh); /* not cover: pinning stretches that */
+    }
+    .codecard {
+      --turn: 5deg;
+    }
+    .row {
+      animation: rise-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0px entry 110px; /* px: opening a row changes its height */
+    }
+    .ftr-big {
+      transform-origin: 50% 100%;
+      animation: grow linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
+    }
+    /* phones swipe the cards: the one in the middle comes forward */
+    .work:not(.pinned) .card {
+      animation: card-focus linear both;
+      animation-timeline: view(inline);
+    }
   }
   .lit span {
     animation: lit linear both;
     animation-timeline: view();
     animation-range: cover 18% cover 40%;
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    translate: 0 90px;
+    scale: 0.94;
+    rotate: var(--turn, 0deg);
+  }
+}
+@keyframes hero-name {
+  to {
+    translate: 0 22vh;
+    scale: 1.12;
+    opacity: 0.15;
+  }
+}
+@keyframes hero-photo {
+  to {
+    translate: 0 5%;
+    scale: 1.14;
+  }
+}
+@keyframes slide-out {
+  to {
+    translate: var(--to) 0;
+  }
+}
+@keyframes slide-in {
+  from {
+    translate: 22vw 0;
+    opacity: 0;
+  }
+}
+@keyframes grow {
+  from {
+    scale: 0.55 0.2;
+    opacity: 0;
+  }
+}
+@keyframes card-focus {
+  0%,
+  100% {
+    scale: 0.88;
+    opacity: 0.45;
+  }
+  35%,
+  65% {
+    scale: 1;
+    opacity: 1;
   }
 }
 @keyframes lit {
@@ -796,9 +1008,10 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  overflow: hidden;
+  overflow: clip; /* not a scroll container, so view() inside still means the page */
 }
 .work-head {
+  width: 100%; /* auto margins would shrink it inside the pinned flex column */
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
