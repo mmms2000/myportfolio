@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
-import { ArrowDown, ArrowUp, ExternalLink, LogOut, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChartColumn, ExternalLink, LogOut, Pencil, Plus, Trash2 } from "lucide-react";
 import type { Project, ProjectInput } from "@/lib/projects.ts";
 
 const input =
@@ -106,7 +107,10 @@ export function AdminPanel({ initial, hasDb }: { initial: Project[]; hasDb: bool
         <h1 className="text-3xl font-bold">
           Projects <span className="text-muted-foreground text-lg">({projects.length})</span>
         </h1>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
+          <Link href="/admin/visitors" className="flex items-center gap-1 text-sm hover:text-primary">
+            <ChartColumn size={14} /> Visitors
+          </Link>
           <a href="/#projects" target="_blank" className="flex items-center gap-1 text-sm hover:text-primary">
             View site <ExternalLink size={14} />
           </a>

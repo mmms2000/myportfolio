@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CASES, KINDS, caseOf, isLive, slugOf } from "./cases.ts";
 import { SEED, parseProject } from "./projects.ts";
+import { countsHere, deviceOf, parseVisit } from "./visits.ts";
 
 process.env.ADMIN_PASSWORD = "correct horse battery staple";
 const { checkPassword, makeToken, verifyToken } = await import("./auth.ts");
@@ -53,4 +54,53 @@ test("every seeded project has its own detail page", () => {
   }
   assert.equal(slugOf({ id: 40, image: null }), "40");
   assert.equal(isLive({ demoUrl: "https://github.com/a/b" }), false);
+});
+
+test("visits: source, device and place", () => {
+  const IG = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/21F90 Instagram 335.0 (iPhone15,3; iOS 17_5; ko_KR)";
+  const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+  const visit = (ua: string, body: object, ip = "203.0.113.7", now?: Date) =>
+    parseVisit({ path: "/", entry: true, ...body }, new Headers({ "user-agent": ua, host: "me.dev", "x-forwarded-for": ip, "x-vercel-ip-country": "KR", "x-vercel-ip-city": "S%C3%A3o%20Paulo" }), "k", now);
+
+  const ig = visit(IG, { search: "?utm_medium=story" })!;
+  assert.deepEqual([ig.source, ig.medium, ig.device, ig.os, ig.browser, ig.country, ig.city], ["instagram", "story", "iPhone 14 Pro Max", "iOS", "Instagram", "KR", "São Paulo"]);
+  assert.ok(!JSON.stringify(ig).includes("203.0.113.7"), "the address must not be stored");
+
+  assert.equal(visit(MAC, { referrer: "https://l.instagram.com/?u=x" })!.source, "instagram");
+  assert.equal(visit(MAC, { referrer: "https://www.example.org/a?b" })!.source, "example.org");
+  assert.equal(visit(MAC, { search: "?utm_source=IG" })!.source, "instagram");
+  assert.equal(visit(MAC, {})!.source, "direct");
+  assert.equal(visit(MAC, { referrer: "https://me.dev/work" })!.source, null);
+  assert.equal(visit(MAC, { entry: false })!.source, null);
+
+  const a = new Date("2026-01-01T03:00:00Z"), b = new Date("2026-01-02T03:00:00Z");
+  assert.equal(visit(MAC, {}, "1.1.1.1", a)!.visitor, visit(MAC, { path: "/work" }, "1.1.1.1", a)!.visitor);
+  assert.notEqual(visit(MAC, {}, "1.1.1.1", a)!.visitor, visit(MAC, {}, "1.1.1.1", b)!.visitor);
+
+  assert.equal(visit("Googlebot/2.1", {}), null);
+  assert.equal(visit(MAC, { path: "https://evil.com" }), null);
+  assert.equal(parseVisit(null, new Headers({ "user-agent": MAC }), "k"), null);
+
+  const android = (m: string) => `Mozilla/5.0 (Linux; Android 14; ${m}) AppleWebKit/537.36 Chrome/140.0.0.0 Mobile Safari/537.36`;
+  assert.equal(deviceOf(android("SM-S911N Build/UP1A.231005.007; wv"), null), "SM-S911N");
+  assert.equal(deviceOf(android("K"), "SM-S928N"), "SM-S928N");
+  assert.equal(deviceOf(android("K"), null), "Android");
+
+  // things that used to be, or could be, recorded wrongly
+  const ipad = visit(MAC, { touch: true })!;
+  assert.deepEqual([ipad.device, ipad.os], ["iPad", "iOS"]);
+  assert.equal(deviceOf("Mozilla/5.0 (Android 14; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0", null), "Android");
+  assert.equal(deviceOf(android("K; wv") + " Instagram 335.0 Android (34/14; 480dpi; 1080x2340; samsung; SM-S911N; dm1q; qcom; ko_KR)", null), "SM-S911N");
+  assert.equal(deviceOf(android("ko-kr; SM-G973N Build/PPR1"), null), "SM-G973N");
+  assert.equal(visit(IG, { referrer: "https://example.org/post" })!.source, "example.org");
+  assert.equal(visit(MAC, { referrer: "https://www.google.co.kr/" })!.source, "google");
+  assert.equal(visit(MAC, { referrer: "https://mail.google.com/" })!.source, "mail.google.com");
+  assert.ok(visit(android("CUBOT NOTE 30"), {}), "a phone brand, not a bot");
+  for (const bot of ["facebookexternalhit/1.1; kakaotalk-scrap/1.0", "meta-externalagent/1.1", "vercel-screenshot/1.0", "Mozilla/5.0 HeadlessChrome/140", "Mozilla/5.0 (compatible; Google-InspectionTool/1.0)"]) assert.equal(visit(bot, {}), null, bot);
+
+  const live = "postgres://u:p@ep-x-pooler.neon.tech/db", local = "postgres://u@localhost/db";
+  assert.deepEqual(
+    [{ DATABASE_URL: live, VERCEL_ENV: "production" }, { DATABASE_URL: live, VERCEL_ENV: "preview" }, { DATABASE_URL: live }, { DATABASE_URL: local }, {}].map(countsHere),
+    [true, false, false, true, false],
+  );
 });

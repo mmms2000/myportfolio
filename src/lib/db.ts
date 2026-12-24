@@ -1,8 +1,9 @@
 import postgres from "postgres";
 import { cache } from "react";
 import { SEED, type Project, type ProjectInput } from "./projects.ts";
+import { TZ, type Visit, type VisitInput } from "./visits.ts";
 
-// ponytail: raw SQL on one table, no ORM - add Prisma when there's a second table worth modelling
+// ponytail: raw SQL on two unrelated tables, no ORM - add one when tables start to reference each other
 const sql = process.env.DATABASE_URL
   ? postgres(process.env.DATABASE_URL, {
       max: 3,
@@ -13,7 +14,7 @@ const sql = process.env.DATABASE_URL
 
 export const hasDb = sql !== null;
 
-// Creates the table and seeds it on first use, so a fresh database needs no setup step.
+// Creates the tables and seeds the projects on first use, so a fresh database needs no setup step.
 let ready: Promise<postgres.Sql> | null = null;
 function db() {
   if (!sql) throw new Error("DATABASE_URL is not set");
@@ -30,6 +31,23 @@ function db() {
         github_url text,
         private boolean not null default false
       )`;
+    await sql`
+      create table if not exists visits (
+        id bigint generated always as identity primary key,
+        at timestamptz not null default now(),
+        visitor text not null,
+        path text not null,
+        source text,
+        medium text,
+        campaign text,
+        country text,
+        region text,
+        city text,
+        device text not null,
+        os text not null,
+        browser text not null
+      )`;
+    await sql`create index if not exists visits_at on visits (at)`;
     await sql.begin(async (tx) => {
       // lock so two cold starts can't both see an empty table and seed twice
       await tx`lock table projects in exclusive mode`;
@@ -89,4 +107,47 @@ export async function reorderProjects(ids: number[]): Promise<void> {
     update projects set position = v.pos
     from unnest(${ids}::int[]) with ordinality as v(id, pos)
     where projects.id = v.id`;
+}
+
+// The endpoint is public, so both one visitor and everyone together are capped per hour.
+// ponytail: rows are kept forever - delete old ones if the table ever nears the plan's storage
+export async function addVisit(v: VisitInput): Promise<void> {
+  const q = await db();
+  await q`
+    insert into visits (visitor, path, source, medium, campaign, country, region, city, device, os, browser)
+    select ${v.visitor}, ${v.path}, ${v.source}, ${v.medium}, ${v.campaign}, ${v.country}, ${v.region}, ${v.city},
+           ${v.device}, ${v.os}, ${v.browser}
+    from (select count(*) as total, count(*) filter (where visitor = ${v.visitor}) as mine
+          from visits where at > now() - interval '1 hour') as hour
+    where total < 5000 and mine < 200`;
+}
+
+type Count = { a: string | null; b: string | null; n: number };
+
+// The last `days` days, today included, in Seoul time.
+export async function visitStats(days: number) {
+  const q = await db();
+  const since = q`(date_trunc('day', now() at time zone ${TZ}) - make_interval(days => ${days - 1})) at time zone ${TZ}`;
+  const top = (a: string, b?: string) => q<Count[]>`
+    select ${q(a)} as a, ${b ? q(b) : q`null`} as b, count(distinct visitor)::int as n
+    from visits where at >= ${since} ${a === "source" ? q`and source is not null` : q``}
+    group by 1, 2 order by n desc, a limit 8`;
+  const [daily, recent, sources, countries, cities, devices, browsers, pages] = await Promise.all([
+    q<{ day: string; views: number; visitors: number }[]>`
+      select to_char(d, 'YYYY-MM-DD') as day, count(v.id)::int as views, count(distinct v.visitor)::int as visitors
+      from generate_series(date_trunc('day', now() at time zone ${TZ}) - make_interval(days => ${days - 1}),
+                           date_trunc('day', now() at time zone ${TZ}), interval '1 day') as d
+      left join visits v on v.at >= d at time zone ${TZ} and v.at < (d + interval '1 day') at time zone ${TZ}
+      group by d order by d`,
+    q<Visit[]>`
+      select id, at, path, source, medium, campaign, country, region, city, device, os, browser
+      from visits where at >= ${since} order by at desc, id desc limit 50`,
+    top("source", "medium"),
+    top("country"),
+    top("city", "country"),
+    top("device"),
+    top("browser", "os"),
+    top("path"),
+  ]);
+  return { daily, recent, sources, countries, cities, devices, browsers, pages };
 }

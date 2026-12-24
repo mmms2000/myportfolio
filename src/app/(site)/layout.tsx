@@ -1,6 +1,7 @@
 import { Curtain } from "@/components/go";
 import { Header } from "@/components/live";
 import { Footer } from "@/components/parts";
+import { Visit } from "@/components/visit";
 import { isLive } from "@/lib/cases.ts";
 import { listProjects } from "@/lib/db.ts";
 
@@ -13,6 +14,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <main>{children}</main>
       <Footer />
       <Curtain />
+      <Visit />
     </div>
   );
 }
