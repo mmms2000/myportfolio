@@ -296,7 +296,7 @@ export function Marquee({ items }: { items: string[] }) {
 }
 
 // Vertical scroll drives a horizontal rail while the section is pinned.
-// Only on wide, mouse-driven screens without reduced motion; everyone else
+// Only on mouse-driven screens tall enough for it, without reduced motion; everyone else
 // gets a native swipeable scroll-snap row.
 export function WorkRail({ head, children }: { head: React.ReactNode; children: React.ReactNode }) {
   const outer = useRef<HTMLElement>(null);
@@ -305,7 +305,7 @@ export function WorkRail({ head, children }: { head: React.ReactNode; children: 
   const [pin, setPin] = useState(false);
 
   useEffect(() => {
-    const mq = matchMedia("(min-width: 900px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
+    const mq = matchMedia("(min-height: 520px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
     const sync = () => setPin(mq.matches);
     sync();
     mq.addEventListener("change", sync);
@@ -340,7 +340,7 @@ export function WorkRail({ head, children }: { head: React.ReactNode; children: 
       const goal = Math.min(dist, Math.max(0, -o.getBoundingClientRect().top));
       const dt = Math.max(1, Math.min(50, now - last)), from = x < 0 ? goal : x;
       last = now;
-      x = from + (goal - from) * (1 - Math.exp(-dt / 110));
+      x = from + (goal - from) * (1 - Math.exp(-dt / 180));
       const done = Math.abs(goal - x) < 0.3;
       if (done) x = goal;
       const lean = done ? 0 : Math.max(-5, Math.min(5, (goal - x) * 0.02));

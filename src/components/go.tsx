@@ -33,7 +33,7 @@ export function Curtain() {
   useEffect(() => {
     const root = document.documentElement, calm = matchMedia("(prefers-reduced-motion: reduce)");
     let push = 0;
-    if (matchMedia("(hover: hover) and (pointer: fine)").matches && !calm.matches) lenis = new Lenis({ autoRaf: true });
+    if (matchMedia("(hover: hover) and (pointer: fine)").matches && !calm.matches) lenis = new Lenis({ autoRaf: true, lerp: 0.085, wheelMultiplier: 0.95 });
     const onPop = () => lenis?.reset(); // the browser restores the position itself
     addEventListener("popstate", onPop);
     travel = (href) => {

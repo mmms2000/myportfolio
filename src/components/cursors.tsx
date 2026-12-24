@@ -25,7 +25,7 @@ const SHOTS: Record<string, Note[]> = {
   bmfmediahub: [["invite only, good", 0.56, 0.37], ["English or 한국어 ✓", 0.55, 0.81]],
   bmfweb: [["warm welcome", 0.53, 0.34], ["Sundays, 11:30 ✓", 0.23, 0.73]],
   marvelroulette: [["100 marbles, ready to roll", 0.48, 0.37], ["so many tracks", 0.2, 0.45]],
-  winarena: [["students only, got it", 0.61, 0.46], ["4 languages ✓", 0.7, 0.07]],
+  winarena: [["one more to pick", 0.69, 0.8], ["4 languages ✓", 0.6, 0.05]],
   wintrans: [["five ways to talk", 0.21, 0.33], ["join by QR or code ✓", 0.76, 0.53]],
   winkorea: [["strong headline", 0.43, 0.53], ["free consult, easy to find", 0.14, 0.78]],
   winkoreavisa: [["one big Start button", 0.55, 0.82], ["photo in, paperwork out", 0.35, 0.63]],

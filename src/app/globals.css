@@ -52,6 +52,10 @@
   }
   html {
     scroll-behavior: smooth;
+    scrollbar-width: none;
+  }
+  html::-webkit-scrollbar {
+    display: none; /* Safari before 18.2 */
   }
   html.lenis {
     height: auto;
@@ -1423,6 +1427,14 @@ a:hover > .card-img img {
   }
   .card {
     flex-basis: 82vw;
+  }
+  /* pinned: heading and card have to share one screen */
+  .work.pinned .work-head {
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .work.pinned .card {
+    flex-basis: min(82vw, 58vh);
   }
   .card-more {
     flex-basis: 60vw;
