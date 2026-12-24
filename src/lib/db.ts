@@ -160,14 +160,14 @@ export async function addVisitTime(view: string, seconds: number): Promise<void>
 
 type Count = { a: string | null; b: string | null; n: number };
 
-// The last `days` days, today included, in Seoul time.
-export async function visitStats(days: number) {
+// The last `days` days, today included, in Seoul time. `day` (YYYY-MM-DD) narrows the lists to that one day.
+export async function visitStats(days: number, day: string | null = null) {
   const q = await db();
   const since = q`(date_trunc('day', now() at time zone ${TZ}) - make_interval(days => ${days - 1})) at time zone ${TZ}`;
   const who = q`coalesce(person::text, visitor)`;
   const top = (a: string, b?: string) => q<Count[]>`
     select ${q(a)} as a, ${b ? q(b) : q`null`} as b, count(distinct ${who})::int as n
-    from visits where at >= ${since} ${a === "source" ? q`and source is not null` : q``}
+    from visits where at >= ${since} ${day ? q`and to_char(at at time zone ${TZ}, 'YYYY-MM-DD') = ${day}` : q``} ${a === "source" ? q`and source is not null` : q``}
     group by 1, 2 order by n desc, a limit 8`;
   const [[total], daily, people, sources, countries, cities, devices, browsers, pages] = await Promise.all([
     q<{ visitors: number; views: number }[]>`
@@ -199,7 +199,7 @@ export async function visitStats(days: number) {
         (array_agg(country order by began desc))[1] as country, (array_agg(city order by began desc))[1] as city,
         (array_agg(device order by began desc))[1] as device, (array_agg(os order by began desc))[1] as os,
         (array_agg(browser order by began desc))[1] as browser,
-        json_agg(json_build_object('at', began, 'day', to_char(began at time zone ${TZ}, 'YYYY-MM-DD'), 'source', source, 'medium', medium,
+        json_agg(json_build_object('at', began, 'source', source, 'medium', medium,
           'campaign', campaign, 'views', views, 'seconds', seconds, 'pages', pages) order by began desc) as stays
       from stays group by who order by max(began) desc limit 500`,
     top("source", "medium"),

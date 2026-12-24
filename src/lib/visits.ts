@@ -19,7 +19,6 @@ export type VisitInput = {
 // One visit: page views less than half an hour apart.
 export type Stay = Pick<VisitInput, "source" | "medium" | "campaign"> & {
   at: string;
-  day: string;
   views: number;
   seconds: number | null;
   pages: { at: string; path: string; seconds: number | null }[];

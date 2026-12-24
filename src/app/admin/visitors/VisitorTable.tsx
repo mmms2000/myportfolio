@@ -12,6 +12,8 @@ export type Row = {
   device: string;
   browser: string;
   visits: number;
+  views: number;
+  spent: string;
   stays: { time: string; from: string; spent: string; views: number; pages: { time: string; path: string; spent: string }[] }[];
 };
 
@@ -53,8 +55,8 @@ export function VisitorTable({ rows }: { rows: Row[] }) {
                 <td>{r.from}</td>
                 <td>{r.place}</td>
                 <td>{r.device}</td>
-                <td className="tabular-nums">{r.stays[0].views}</td>
-                <td className="tabular-nums">{r.stays[0].spent}</td>
+                <td className="tabular-nums">{r.views}</td>
+                <td className="tabular-nums">{r.spent}</td>
               </tr>
             ))}
           </tbody>
@@ -87,7 +89,7 @@ export function VisitorTable({ rows }: { rows: Row[] }) {
                   </ul>}
                 </li>
               ))}
-              {v.visits > v.stays.length && <li className="text-muted-foreground">and {v.visits - v.stays.length} earlier</li>}
+              {v.visits > v.stays.length && <li className="text-muted-foreground">and {v.visits - v.stays.length} more {v.visits - v.stays.length === 1 ? "visit" : "visits"}</li>}
             </ol>
           </div>
         )}
