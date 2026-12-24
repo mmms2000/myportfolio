@@ -104,7 +104,7 @@ export default async function Home() {
           </div>
         }
       >
-        {projects.slice(0, 6).map((p, i) => (
+        {projects.slice(0, 8).map((p, i) => (
           <article key={p.id} className="card">
             <Go href={`/work/${slugOf(p)}`} data-cursor="Open case">
               <div className="card-img">
