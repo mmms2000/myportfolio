@@ -249,7 +249,7 @@ function run(root: HTMLElement) {
     go(s, "go", x, y, now);
   };
 
-  let raf = 0, said: string[] = [], scrolledAt = -1e4, settled = true, last = now0, sy = scrollY, vel = 0;
+  let raf = 0, said: string[] = [], scrolledAt = -1e4, settled = true, last = now0, sy = scrollY, vel = 0, sway = 0;
   // Nobody keeps resting when the page starts or stops moving.
   const wake = (now: number) => all.forEach((s) => (s.until = Math.min(s.until, now + rand(0, 500))));
   const onScroll = () => {
@@ -269,7 +269,8 @@ function run(root: HTMLElement) {
     }
     // smoothed scroll speed, in px per 60 Hz frame whatever the display runs at
     const dt = clamp(now - last, 1, 50);
-    vel += (((scrollY - sy) / dt) * 16.7 - vel) * (1 - Math.exp(-dt / 140));
+    vel += (((scrollY - sy) / dt) * 16.7 - vel) * (1 - Math.exp(-dt / 220));
+    sway += (clamp(vel, -12, 12) * dt) / 16.7 / 160; // capped, or a fast scroll turns it into a shake
     last = now;
     sy = scrollY;
     // Changing page: every mark fades at once, the pointers themselves carry on.
@@ -327,8 +328,8 @@ function run(root: HTMLElement) {
       // Pointers belong to the screen, not the page: scrolling only nudges the ones
       // that are not busy on a mark, and lets them swing back.
       s.free += ((s.phase === "act" ? 0 : s.phase === "go" ? 1 - e : 1) - s.free) * 0.2;
-      const x = clamp(s.x + Math.sin(sy / 160 + s.depth * 5) * Math.min(1, Math.abs(vel) / 12) * 34 * s.free, 4, W - 20);
-      const y = clamp(s.y - clamp(vel * s.depth, -36, 36) * s.free, 70, innerHeight - 40);
+      const x = clamp(s.x + Math.sin(sway + s.depth * 5) * Math.min(1, Math.abs(vel) / 12) * 34 * s.free, 4, W - 20);
+      const y = clamp(s.y - clamp(vel * s.depth, -24, 24) * s.free, 70, innerHeight - 40);
       s.tilt += (clamp((x - s.dx) * 0.7 + (y - s.dy) * 0.5, -16, 16) - s.tilt) * 0.15;
       s.dx = x;
       s.dy = y;

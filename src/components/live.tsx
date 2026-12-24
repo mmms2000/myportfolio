@@ -47,10 +47,11 @@ export function Header({ live }: { live: number }) {
 
   // Out of the way going down, back as a floating bar going up.
   useEffect(() => {
-    let y = scrollY;
+    let y = scrollY; // where the current direction started
     const onScroll = () => {
-      const d = scrollY - y;
-      if (Math.abs(d) < 6 && scrollY > 40) return;
+      const at = bar.current!.dataset.at, d = scrollY - y;
+      if (at === "away" ? d > 0 : at === "up" && d < 0) y = scrollY;
+      if (Math.abs(scrollY - y) < 60 && scrollY > 40) return; // a short turn is not a change of mind
       bar.current!.dataset.at = scrollY <= 40 ? "top" : d > 0 ? "away" : "up";
       y = scrollY;
     };
@@ -324,7 +325,8 @@ export function WorkRail({ head, children }: { head: React.ReactNode; children: 
       onTrack();
       return () => tr.removeEventListener("scroll", onTrack);
     }
-    // The rail glides after the scroll position and leans into its own speed.
+    // The rail glides just behind the scroll position. Keep it close and upright: a
+    // longer glide or a tilt swings the wrong way when the scroll turns around.
     // Images are wiped open as their card comes in: from the right once pinned,
     // and with the section on the way there.
     const shots = [...tr.querySelectorAll<HTMLElement>(".card-img")];
@@ -340,11 +342,10 @@ export function WorkRail({ head, children }: { head: React.ReactNode; children: 
       const goal = Math.min(dist, Math.max(0, -o.getBoundingClientRect().top));
       const dt = Math.max(1, Math.min(50, now - last)), from = x < 0 ? goal : x;
       last = now;
-      x = from + (goal - from) * (1 - Math.exp(-dt / 180));
+      x = from + (goal - from) * (1 - Math.exp(-dt / 70));
       const done = Math.abs(goal - x) < 0.3;
       if (done) x = goal;
-      const lean = done ? 0 : Math.max(-5, Math.min(5, (goal - x) * 0.02));
-      tr.style.transform = `translate3d(${-x}px,0,0) skewX(${-lean}deg)`;
+      tr.style.transform = `translate3d(${-x}px,0,0)`;
       setBar(dist ? x / dist : 0);
       wipe();
       raf = done ? 0 : requestAnimationFrame(update);

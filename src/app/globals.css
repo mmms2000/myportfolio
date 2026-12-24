@@ -132,8 +132,9 @@
   border: 1px solid transparent;
   transition: transform 0.45s var(--out), inset 0.45s var(--out), padding 0.45s var(--out), background-color 0.3s, border-color 0.3s;
 }
-/* top: bare. away: hidden while reading down. up: floating bar. */
-.hdr[data-at="up"] {
+/* top: bare. up: floating bar. away: the same bar, hidden while reading down,
+   so coming back only slides and nothing is laid out again. */
+.hdr:is([data-at="up"], [data-at="away"]) {
   inset: 12px var(--pad) auto;
   height: 64px;
   padding-inline: 14px;
@@ -143,7 +144,7 @@
   backdrop-filter: blur(14px);
 }
 .hdr[data-at="away"]:not(.open, :focus-within) {
-  transform: translateY(-120%);
+  transform: translateY(-140%);
 }
 .logo {
   display: flex;
@@ -2268,6 +2269,7 @@ a:hover > .card-img img {
 
 /* --- footer -------------------------------------------------------------- */
 .ftr {
+  overflow-y: clip; /* the growing name would change the page height while scrolling */
   margin-top: clamp(100px, 12vw, 180px);
   border-top: 1px solid var(--line);
   padding-top: 50px;
@@ -2296,11 +2298,17 @@ a:hover > .card-img img {
   color: var(--muted);
   transition: color 0.2s;
 }
+.ftr-cols li a {
+  display: inline-block;
+  padding-block: 4px; /* taller target, same spacing */
+  margin-block: -4px;
+}
 .ftr-cols a:hover {
   color: var(--bone);
 }
 .ftr-big {
   margin-top: 40px;
+  pointer-events: none; /* its box overlaps the links above */
   font-size: 27.5vw;
   line-height: 0.78;
   text-align: center;
