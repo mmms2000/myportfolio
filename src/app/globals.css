@@ -462,6 +462,7 @@
   transition: opacity 0.25s;
 }
 .cur-msg {
+  z-index: 2; /* comments above everything the cursors draw, pointers included */
   display: flex;
   align-items: center;
   gap: 8px;
