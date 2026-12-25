@@ -14,7 +14,7 @@ export const CURSORS = [
   ["Copilot", "var(--pink)"],
 ];
 
-type Act = "select" | "circle" | "under" | "check" | "arrow" | "note";
+type Act = "color" | "select" | "circle" | "under" | "check" | "arrow" | "note";
 
 // A comment and the point it is about, as fractions of the target's box.
 type Note = [text: string, x: number, y: number];
@@ -93,6 +93,15 @@ const SPOTS: { sel: string; acts: Act[]; notes?: Note[]; only?: RegExp }[] = [
   { sel: ".ftr-big", acts: ["select", "under"] },
 ];
 
+// The outlined letters of the hero name get repainted: one cursor picks a letter
+// and suggests a colour, the next one disagrees, then they move to another letter.
+const LETTERS = ".hero-name span:not(.solid)";
+const PAINTS = [["gold", "var(--amber)"], ["green", "var(--mint)"], ["lime", "var(--acc)"], ["blue", "var(--sky)"], ["coral", "var(--coral)"], ["violet", "var(--violet)"], ["pink", "var(--pink)"]];
+const IDEAS = ["I think # would look good", "how about #?", "let's try #", "# feels right here"];
+const REPLIES = ["no, # is better", "hmm, I'd go with #", "not that one. # ✓", "# suits it more"];
+const PAINT_EVERY = 3000, BOX_MS = 700;
+const faded = (el: Element) => +getComputedStyle(el).opacity < 0.7;
+
 type Rect = { x: number; y: number; w: number; h: number };
 const PAD = 6;
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -104,7 +113,7 @@ const ease = (p: number) => (p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2);
 // A selection box wraps the painted text exactly, so it takes the words' height too.
 function rectOf(el: Element, act: Act): Rect {
   const r = el.getBoundingClientRect();
-  if (act !== "select" && !el.matches("h2, h3, p, dd, strong, .row-desc, .ftr-big, .logo, .faq summary")) return { x: r.left, y: r.top, w: r.width, h: r.height };
+  if (act === "color" || (act !== "select" && !el.matches("h2, h3, p, dd, strong, .row-desc, .ftr-big, .logo, .faq summary"))) return { x: r.left, y: r.top, w: r.width, h: r.height };
   const range = document.createRange();
   range.selectNodeContents(el);
   const t = range.getBoundingClientRect();
@@ -175,7 +184,7 @@ function run(root: HTMLElement) {
       name: CURSORS[i][0], hl: `cur-${i}`, phase: "rest" as "rest" | "go" | "act" | "leave",
       x, y, fx: x, fy: y, rx: x, ry: y, t0: 0, dur: 1, until: now0 + 500 + i * 450,
       el: null as Element | null, last: null as Element | null, r: null as Rect | null, act: "note" as Act,
-      px: 0, py: 0, len: 0, msg: "", p: 0, markUntil: 0, tilt: 0, tw: 0, nw: 0, dx: x, dy: y, free: 1, depth: 1.2 + (i % 4) * 0.7,
+      px: 0, py: 0, len: 0, msg: "", paint: "", p: 0, q: 0, markUntil: 0, tilt: 0, tw: 0, nw: 0, dx: x, dy: y, free: 1, depth: 1.2 + (i % 4) * 0.7,
     };
   });
   type S = (typeof all)[number];
@@ -185,9 +194,12 @@ function run(root: HTMLElement) {
     s.tw = s.tag.offsetWidth;
     s.cur.classList.toggle("press", !!t);
   };
-  const markOf = (s: S) => (s.act === "note" ? s.note : s.act === "select" ? s.box : s.svg);
+  const show = (s: S, o: string) => {
+    if (s.act === "color") s.note.style.opacity = s.box.style.opacity = o;
+    else (s.act === "note" ? s.note : s.act === "select" ? s.box : s.svg).style.opacity = o;
+  };
   const drop = (s: S) => {
-    if (s.el) markOf(s).style.opacity = "0";
+    if (s.el) show(s, "0");
     unpaint(s.hl);
     s.el = s.r = null;
   };
@@ -195,6 +207,7 @@ function run(root: HTMLElement) {
   const at = (s: S, r: Rect, p: number) => {
     if (s.act === "note") return [r.x + s.px * r.w, r.y + s.py * r.h];
     if (s.act === "select") return [r.x - PAD + (r.w + PAD * 2) * p, r.y - PAD + (r.h + PAD * 2) * p];
+    if (s.act === "color") return [r.x - PAD + (r.w + PAD * 2) * p, r.y + r.h + PAD - (r.h + PAD * 2) * p]; // ends at the top, clear of the face
     const q = s.path.getPointAtLength(s.len * p);
     return [r.x + q.x, r.y + q.y];
   };
@@ -210,6 +223,30 @@ function run(root: HTMLElement) {
     s.rx = best.x;
     s.ry = best.y;
     go(s, "leave", best.x, best.y, now);
+  };
+  const say = (s: S, note: Note) => {
+    [s.msg, s.px, s.py] = note;
+    s.text.textContent = s.msg;
+    s.nw = s.note.offsetWidth + 4;
+    s.text.textContent = "";
+  };
+  // Send somebody new to a letter: the one just painted (to disagree), else another.
+  const repaint = (on: S[], now: number) => {
+    const all = [...document.querySelectorAll<HTMLElement>(LETTERS)];
+    const letters = all.filter((el) => !faded(el) && fits(rectOf(el, "color"), "color"));
+    const free = on.filter((s) => s !== painter && (s.phase === "rest" || s.phase === "leave"));
+    if (!letters.length || !free.length) return;
+    const reply = !!letter && arguing && now - paintedAt < 6000 && letters.includes(letter);
+    const others = letters.filter((l) => l !== letter), plain = others.filter((l) => !l.style.color); // every letter gets a turn
+    const el = reply ? letter! : any(plain.length ? plain : others.length ? others : letters);
+    const [name, paint] = any(PAINTS.filter(([, c]) => !all.some((l) => l.style.color === c)));
+    const s = free.find((o) => !o.el) ?? any(free), r = rectOf(el, "color");
+    drop(s);
+    Object.assign(s, { el, r, act: "color", paint, p: 0, q: 0 });
+    painter = s;
+    say(s, [any(reply ? REPLIES : IDEAS).replace("#", name), 1, 0]);
+    const [x, y] = at(s, r, 0);
+    go(s, "go", x, y, now);
   };
   const pick = (s: S, on: S[], now: number) => {
     drop(s);
@@ -233,13 +270,10 @@ function run(root: HTMLElement) {
     s.el = s.last = o.el;
     s.r = o.r;
     s.act = o.act;
-    s.p = 0;
+    s.p = s.q = 0;
     if (o.note) {
-      [s.msg, s.px, s.py] = o.note;
+      say(s, o.note);
       said = [s.msg, ...said].slice(0, 2); // nobody repeats what was just said
-      s.text.textContent = s.msg;
-      s.nw = s.note.offsetWidth + 4;
-      s.text.textContent = "";
     } else if (o.act !== "select") {
       s.path.setAttribute("d", stroke(o.act, o.r));
       s.len = s.path.getTotalLength();
@@ -249,6 +283,7 @@ function run(root: HTMLElement) {
     go(s, "go", x, y, now);
   };
 
+  let painter: S | null = null, letter: HTMLElement | null = null, arguing = false, paintedAt = -1e4, paintAt = now0 + 2200;
   let raf = 0, said: string[] = [], scrolledAt = -1e4, settled = true, last = now0, sy = scrollY, vel = 0, sway = 0;
   // Nobody keeps resting when the page starts or stops moving.
   const wake = (now: number) => all.forEach((s) => (s.until = Math.min(s.until, now + rand(0, 500))));
@@ -276,12 +311,17 @@ function run(root: HTMLElement) {
     // Changing page: every mark fades at once, the pointers themselves carry on.
     const leaving = document.documentElement.dataset.curtain === "in";
     for (const s of on) {
-      if (!s.el || (s.el.isConnected && !leaving)) continue;
+      if (!s.el || (s.el.isConnected && !leaving && !(s.act === "color" && faded(s.el)))) continue;
       drop(s);
       status(s, "");
       if (s.phase === "go" || s.phase === "act") Object.assign(s, { phase: "rest", rx: s.x, ry: s.y, t0: now, until: now + rand(200, 700) });
     }
     on.forEach((s) => (s.r = s.el && rectOf(s.el, s.act)));
+
+    if (!leaving && now > paintAt && !(painter?.act === "color" && (painter.phase === "go" || painter.phase === "act"))) {
+      paintAt = now + 250; // looks again soon if no letter is on screen or nobody is free
+      repaint(on, now);
+    }
 
     for (const s of on) {
       const busy = s.phase === "go" || s.phase === "act";
@@ -298,7 +338,20 @@ function run(root: HTMLElement) {
         s.x = s.rx + Math.sin(now / 1100 + s.depth * 9) * 12 * a;
         s.y = s.ry + Math.cos(now / 1400 + s.depth * 7) * 10 * a;
       } else if (s.phase === "act") {
-        s.p = s.act === "note" ? p : e;
+        const ms = p * s.dur;
+        s.p = s.act === "color" ? ease(Math.min(1, ms / BOX_MS)) : e;
+        s.q = s.act === "color" ? clamp((ms - BOX_MS - 150) / (s.dur - BOX_MS - 150), 0, 1) : p;
+        if (s.act === "color" && s.p === 1 && s.paint) {
+          letter = s.el as HTMLElement;
+          letter.style.color = s.paint;
+          letter.style.webkitTextStrokeColor = "transparent";
+          s.paint = "";
+          arguing = !arguing || now - paintedAt > 6000;
+          paintedAt = now;
+          paintAt = now + PAINT_EVERY - BOX_MS - 800; // 800: about what the trip takes
+          status(s, "typing");
+          s.note.style.opacity = "1";
+        }
         [s.x, s.y] = at(s, s.r!, s.p);
         if (s.act === "select") paint(s.hl, s.el!, s.p);
         if (p === 1) {
@@ -318,10 +371,14 @@ function run(root: HTMLElement) {
         } else if (p === 1) {
           s.phase = "act";
           s.t0 = now;
-          s.dur = s.act === "note" ? 500 + s.msg.length * 75 : s.act === "check" ? 450 : 900;
+          s.dur = s.act === "note" ? 500 + s.msg.length * 75 : s.act === "color" ? BOX_MS + 250 + s.msg.length * 45 : s.act === "check" ? 450 : 900;
           s.note.classList.remove("sent");
-          status(s, s.act === "note" ? "typing" : s.act === "select" ? "" : "drawing");
-          markOf(s).style.opacity = "1";
+          status(s, s.act === "note" ? "typing" : s.act === "select" || s.act === "color" ? "" : "drawing");
+          if (s.act === "color") {
+            on.forEach((o) => o !== s && o.act === "color" && drop(o)); // one opinion at a time
+            s.box.style.opacity = "1";
+          } else show(s, "1");
+          s.box.classList.toggle("paint", s.act === "color");
         }
       }
 
@@ -336,18 +393,19 @@ function run(root: HTMLElement) {
       s.cur.style.transform = `translate3d(${x}px,${y}px,0)`;
       s.tag.style.transform = `translateX(${x + 18 + s.tw > W ? -s.tw - 14 : 0}px) rotate(${s.tilt}deg)`;
       if (!s.r) continue;
-      if (s.act === "note") {
+      if (s.act === "note" || s.act === "color") {
         s.note.style.transform = `translate3d(${clamp(s.r.x + s.px * s.r.w + 12, 8, W - s.nw - 8)}px,${s.r.y + s.py * s.r.h + 40}px,0)`;
-        const t = s.msg.slice(0, Math.ceil(s.p * s.msg.length));
+        const t = s.msg.slice(0, Math.ceil(s.q * s.msg.length));
         if (s.text.textContent !== t) s.text.textContent = t;
-      } else if (s.act === "select") {
+      }
+      if (s.act === "select" || s.act === "color") {
         const w = (s.r.w + PAD * 2) * s.p, h = (s.r.h + PAD * 2) * s.p;
-        s.box.style.transform = `translate3d(${s.r.x - PAD}px,${s.r.y - PAD}px,0)`;
+        s.box.style.transform = `translate3d(${s.r.x - PAD}px,${s.act === "color" ? s.r.y + s.r.h + PAD - h : s.r.y - PAD}px,0)`;
         s.box.style.width = `${w}px`;
         s.box.style.height = `${h}px`;
         const t = `${Math.round(w)} × ${Math.round(h)}`;
         if (s.dims.textContent !== t) s.dims.textContent = t;
-      } else {
+      } else if (s.act !== "note") {
         s.svg.style.transform = `translate3d(${s.r.x}px,${s.r.y}px,0)`;
         s.path.style.strokeDashoffset = `${s.len * (1 - s.p)}`;
       }
@@ -360,6 +418,7 @@ function run(root: HTMLElement) {
   return () => {
     cancelAnimationFrame(raf);
     all.forEach((s) => unpaint(s.hl));
+    document.querySelectorAll<HTMLElement>(LETTERS).forEach((el) => (el.style.color = el.style.webkitTextStrokeColor = ""));
     removeEventListener("scroll", onScroll, { capture: true });
   };
 }

@@ -523,6 +523,9 @@
   font-weight: 700;
   white-space: nowrap;
 }
+.cur-box.paint span {
+  display: none;
+}
 /* text a cursor has selected; same order as CURSORS in cursors.tsx */
 ::highlight(cur-0) {
   background-color: color-mix(in srgb, var(--coral) 40%, transparent);
@@ -616,6 +619,7 @@
   display: inline-block;
   color: transparent;
   -webkit-text-stroke: 1.5px rgb(237 236 230 / 0.32);
+  transition: color 0.6s, -webkit-text-stroke-color 0.6s; /* cursors repaint the outlined ones */
   animation: rise 1s var(--out) both;
 }
 .hero-name span.solid {
