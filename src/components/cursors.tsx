@@ -43,7 +43,8 @@ const SHOTS: Record<string, Note[]> = {
 // form fields are left out on purpose.
 const SPOTS: { sel: string; acts: Act[]; notes?: Note[]; only?: RegExp }[] = [
   // index
-  { sel: ".hero-photo img", acts: ["note"], notes: [["hi Moses!", 0.5, 0.68], ["nice glasses", 0.6, 0.34]] },
+  { sel: ".hero-photo img", acts: ["note"], notes: [["hi Moses!", 0.5, 0.68], ["nice glasses", 0.6, 0.34], ["backpack ready", 0.32, 0.72], ["clean cut-out ✓", 0.66, 0.2]] },
+  { sel: ".hero-name .solid:first-child", acts: ["note", "under"], notes: [["keep the M white", 0.2, 0.88], ["nice and bold", 0.2, 0.88]] },
   { sel: ".hero-lines .sel", acts: ["select", "under"] },
   { sel: ".hero .btn", acts: ["circle"] },
   { sel: ".hero .btn:first-child", acts: ["note"], notes: [["start here", 0.6, 0.7]] },
@@ -93,13 +94,13 @@ const SPOTS: { sel: string; acts: Act[]; notes?: Note[]; only?: RegExp }[] = [
   { sel: ".ftr-big", acts: ["select", "under"] },
 ];
 
-// The outlined letters of the hero name get repainted: one cursor picks a letter
-// and suggests a colour, the next one disagrees, then they move to another letter.
+// The outlined letters of the hero name get repainted together: one cursor selects
+// them and suggests a colour, about five seconds later the next one disagrees.
 const LETTERS = ".hero-name span:not(.solid)";
 const PAINTS = [["gold", "var(--amber)"], ["green", "var(--mint)"], ["lime", "var(--acc)"], ["blue", "var(--sky)"], ["coral", "var(--coral)"], ["violet", "var(--violet)"], ["pink", "var(--pink)"]];
-const IDEAS = ["I think # would look good", "how about #?", "let's try #", "# feels right here"];
+const IDEAS = ["I think # would look good", "how about #?", "let's try #", "# feels right"];
 const REPLIES = ["no, # is better", "hmm, I'd go with #", "not that one. # ✓", "# suits it more"];
-const PAINT_EVERY = 3000, BOX_MS = 700;
+const PAINT_EVERY = 5000, BOX_MS = 700;
 const faded = (el: Element) => +getComputedStyle(el).opacity < 0.7;
 
 type Rect = { x: number; y: number; w: number; h: number };
@@ -113,7 +114,11 @@ const ease = (p: number) => (p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2);
 // A selection box wraps the painted text exactly, so it takes the words' height too.
 function rectOf(el: Element, act: Act): Rect {
   const r = el.getBoundingClientRect();
-  if (act === "color" || (act !== "select" && !el.matches("h2, h3, p, dd, strong, .row-desc, .ftr-big, .logo, .faq summary"))) return { x: r.left, y: r.top, w: r.width, h: r.height };
+  if (act === "color") {
+    const end = [...document.querySelectorAll(LETTERS)].at(-1)!.getBoundingClientRect(); // one box round all of them
+    return { x: r.left, y: r.top, w: end.right - r.left, h: r.height };
+  }
+  if (act !== "select" && !el.matches("h2, h3, p, dd, strong, .row-desc, .ftr-big, .logo, .faq summary")) return { x: r.left, y: r.top, w: r.width, h: r.height };
   const range = document.createRange();
   range.selectNodeContents(el);
   const t = range.getBoundingClientRect();
@@ -230,17 +235,14 @@ function run(root: HTMLElement) {
     s.nw = s.note.offsetWidth + 4;
     s.text.textContent = "";
   };
-  // Send somebody new to a letter: the one just painted (to disagree), else another.
+  // Send somebody new to the letters; every other visit disagrees with the last one.
   const repaint = (on: S[], now: number) => {
-    const all = [...document.querySelectorAll<HTMLElement>(LETTERS)];
-    const letters = all.filter((el) => !faded(el) && fits(rectOf(el, "color"), "color"));
+    const el = document.querySelector<HTMLElement>(LETTERS), r = el && rectOf(el, "color");
     const free = on.filter((s) => s !== painter && (s.phase === "rest" || s.phase === "leave"));
-    if (!letters.length || !free.length) return;
-    const reply = !!letter && arguing && now - paintedAt < 6000 && letters.includes(letter);
-    const others = letters.filter((l) => l !== letter), plain = others.filter((l) => !l.style.color); // every letter gets a turn
-    const el = reply ? letter! : any(plain.length ? plain : others.length ? others : letters);
-    const [name, paint] = any(PAINTS.filter(([, c]) => !all.some((l) => l.style.color === c)));
-    const s = free.find((o) => !o.el) ?? any(free), r = rectOf(el, "color");
+    if (!r || faded(el) || !fits(r, "color") || !free.length) return;
+    const reply = !!el.style.color && arguing && now - paintedAt < PAINT_EVERY * 2;
+    const [name, paint] = any(PAINTS.filter(([, c]) => c !== el.style.color));
+    const s = free.find((o) => !o.el) ?? any(free);
     drop(s);
     Object.assign(s, { el, r, act: "color", paint, p: 0, q: 0 });
     painter = s;
@@ -283,7 +285,7 @@ function run(root: HTMLElement) {
     go(s, "go", x, y, now);
   };
 
-  let painter: S | null = null, letter: HTMLElement | null = null, arguing = false, paintedAt = -1e4, paintAt = now0 + 2200;
+  let painter: S | null = null, arguing = false, paintedAt = -1e4, paintAt = now0 + 2200;
   let raf = 0, said: string[] = [], scrolledAt = -1e4, settled = true, last = now0, sy = scrollY, vel = 0, sway = 0;
   // Nobody keeps resting when the page starts or stops moving.
   const wake = (now: number) => all.forEach((s) => (s.until = Math.min(s.until, now + rand(0, 500))));
@@ -318,8 +320,8 @@ function run(root: HTMLElement) {
     }
     on.forEach((s) => (s.r = s.el && rectOf(s.el, s.act)));
 
-    if (!leaving && now > paintAt && !(painter?.act === "color" && (painter.phase === "go" || painter.phase === "act"))) {
-      paintAt = now + 250; // looks again soon if no letter is on screen or nobody is free
+    if (!leaving && now > paintAt && !(painter?.el && painter.act === "color" && (painter.phase === "go" || painter.phase === "act"))) {
+      paintAt = now + 250; // looks again soon if the letters are off screen or nobody is free
       repaint(on, now);
     }
 
@@ -342,11 +344,12 @@ function run(root: HTMLElement) {
         s.p = s.act === "color" ? ease(Math.min(1, ms / BOX_MS)) : e;
         s.q = s.act === "color" ? clamp((ms - BOX_MS - 150) / (s.dur - BOX_MS - 150), 0, 1) : p;
         if (s.act === "color" && s.p === 1 && s.paint) {
-          letter = s.el as HTMLElement;
-          letter.style.color = s.paint;
-          letter.style.webkitTextStrokeColor = "transparent";
+          document.querySelectorAll<HTMLElement>(LETTERS).forEach((l) => {
+            l.style.color = s.paint;
+            l.style.webkitTextStrokeColor = "transparent";
+          });
           s.paint = "";
-          arguing = !arguing || now - paintedAt > 6000;
+          arguing = !arguing || now - paintedAt > PAINT_EVERY * 2;
           paintedAt = now;
           paintAt = now + PAINT_EVERY - BOX_MS - 800; // 800: about what the trip takes
           status(s, "typing");
